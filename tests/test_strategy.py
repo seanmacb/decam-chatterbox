@@ -107,6 +107,7 @@ def test_select_pointings_covers_the_region(compact_notice, strategy_config, tmp
     hexfile = plan.write_hex_file(tmp_path / "hex.txt")
     rows = [line.split() for line in hexfile.read_text().splitlines() if not line.startswith("#")]
     assert len(rows) == plan.n_pointings
+    assert all(-180.0 < float(ra) <= 180.0 for ra, _ in rows)
     saved = json.loads(plan.write_json(tmp_path / "plan.json").read_text())
     assert saved["covered_prob"] == plan.covered_prob
 

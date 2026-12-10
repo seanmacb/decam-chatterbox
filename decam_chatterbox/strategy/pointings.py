@@ -75,7 +75,10 @@ class PointingPlan:
 
         This is the format Main-Injector's ``hexalate.getHexCenters`` reads
         (comments with ``#``), so it can be handed to OneRing as its
-        ``hexFile`` in place of the all-sky hex list.
+        ``hexFile`` in place of the all-sky hex list. RA is written in
+        (-180, 180], the convention of OneRing's own hex list and of the
+        skymap pixels it compares them with (``hp2np``): a field at RA 194
+        written as 194 would match no probability at all.
         """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +87,9 @@ class PointingPlan:
             f"# covering {self.covered_prob:.3f} of the probability; {self.n_pointings} fields",
             "# RA            DEC",
         ]
-        lines += [f"{ra:.6f} {dec:.6f}" for ra, dec in zip(self.ra_deg, self.dec_deg)]
+        for ra, dec in zip(self.ra_deg, self.dec_deg):
+            wrapped = ra - 360.0 if ra > 180.0 else ra
+            lines.append(f"{wrapped:.6f} {dec:.6f}")
         path.write_text("\n".join(lines) + "\n")
         return path
 
