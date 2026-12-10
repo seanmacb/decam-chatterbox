@@ -22,6 +22,7 @@ __all__ = [
     "PriorityConfig",
     "HeartbeatConfig",
     "StrategyConfig",
+    "OneRingConfig",
     "PathsConfig",
     "LinksConfig",
     "load_config",
@@ -222,6 +223,55 @@ class StrategyConfig:
 
 
 @dataclass
+class OneRingConfig:
+    """Ordering the strategy's pointings with Main-Injector's OneRing.
+
+    OneRing (``Main-Injector/python/OneRing.py``) runs in its own Python
+    environment -- it needs Main-Injector's modules, ``pyslalib``, ``pandas``
+    and the files under Main-Injector's ``data/`` -- so it is started as a
+    separate process with `python`, once per band/pass configuration, on the
+    pointings gwemopt chose. Its call to the DESGW website API is suppressed.
+    """
+
+    enabled: bool = True
+    #: Root of a Main-Injector checkout (the directory holding ``python/``
+    #: and ``data/``). Empty disables OneRing: the pointings are still posted.
+    main_injector_dir: str = ""
+    #: Interpreter of the environment Main-Injector runs in.
+    python: str = "python3"
+    #: ``$DATA_DIR`` for OneRing. Empty means ``{main_injector_dir}/data``.
+    data_dir: str = ""
+    #: Band sets to plan for; each is taken at every pointing in turn.
+    bands: list[str] = field(default_factory=lambda: ["griz", "gri", "gi", "gr", "ri", "iz", "riz"])
+    #: Numbers of passes to plan for. A second pass revisits each pointing
+    #: at `dither_deg`, at least three minutes after the first.
+    passes: list[int] = field(default_factory=lambda: [1, 2])
+    #: Exposure time per band, seconds.
+    exptime_s: float = 90.0
+    #: Second-pass offset (RA, Dec), degrees -- OneRing's own value.
+    dither_deg: list[float] = field(default_factory=lambda: [0.06389, 0.287436])
+    #: OneRing's inner and outer probability levels. The outer one is capped
+    #: at what the gwemopt pointings actually cover.
+    prob_inner: float = 0.5
+    prob_outer: float = 0.9
+    #: HEALPix resolution OneRing works at.
+    resolution: int = 64
+    #: Readout and filter-change overheads, seconds, counted between the
+    #: bands taken at one pointing (OneRing adds its own per-pointing
+    #: overhead and slew time on top).
+    readout_s: float = 20.6
+    filter_change_s: float = 8.0
+    #: Written into every exposure of the CTIO JSON.
+    propid: str = "propid"
+    program: str = "des gw"
+    #: OneRing runs at once, and how long one may take.
+    max_workers: int = 4
+    timeout_s: float = 1800.0
+    #: Post an animated GIF of each plan over the localization.
+    gifs: bool = True
+
+
+@dataclass
 class PathsConfig:
     """Filesystem locations for runtime state."""
 
@@ -257,6 +307,7 @@ class Config:
     priority: PriorityConfig = field(default_factory=PriorityConfig)
     heartbeat: HeartbeatConfig = field(default_factory=HeartbeatConfig)
     strategy: StrategyConfig = field(default_factory=StrategyConfig)
+    onering: OneRingConfig = field(default_factory=OneRingConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
     links: LinksConfig = field(default_factory=LinksConfig)
 

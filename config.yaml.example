@@ -144,6 +144,32 @@ strategy:
   # is not held up behind it.
   background: true
 
+onering:
+  # Order the strategy's pointings with Main-Injector's OneRing, once per
+  # band set x number of passes, and post each plan (an animated GIF over the
+  # localization) to the alert's thread. Each plan is saved as a CTIO JSON.
+  # OneRing runs as a separate process in Main-Injector's own environment
+  # (pyslalib, pandas, its data/ files); its post to the DESGW website API
+  # is suppressed. Leave main_injector_dir empty to post the pointings only.
+  enabled: true
+  main_injector_dir: ""          # e.g. /data/des70.a/data/desgw/O4/Main-Injector-O4b
+  python: python3                # the Main-Injector environment's interpreter
+  data_dir: ""                   # $DATA_DIR; empty means <main_injector_dir>/data
+  bands: [griz, gri, gi, gr, ri, iz, riz]
+  passes: [1, 2]
+  exptime_s: 90.0                # per band
+  dither_deg: [0.06389, 0.287436]  # second-pass offset (RA, Dec)
+  prob_inner: 0.5
+  prob_outer: 0.9                # capped at what the gwemopt pointings cover
+  resolution: 64
+  readout_s: 20.6
+  filter_change_s: 8.0
+  propid: "propid"
+  program: "des gw"
+  max_workers: 4
+  timeout_s: 1800.0
+  gifs: true
+
 paths:
   work_dir: ~/.decam-chatterbox/work
 

@@ -173,6 +173,33 @@ python -m decam_chatterbox.cli strategy saved_notice.json --dry-run
 python -m decam_chatterbox.cli strategy saved_notice.json --channel C0123456789 --thread-ts 1765400000.123456
 ```
 
+**Then OneRing orders them.** Main-Injector's
+[OneRing](https://github.com/SSantosLab/Main-Injector/blob/master/python/OneRing.py)
+is run on those pointings (handed to it as its `hexFile`) for every band set
+in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
+`onering.passes` (one or two; the second pass is dithered by
+`[0.06389, 0.287436]` deg), at 90 s per band over the 90% region:
+
+- Each plan is saved as a CTIO observing-script JSON
+  (`<superevent>_<bands>_<n>pass.json`, the keys the DESGW observing notebooks
+  send), with `strategies.json` summarizing all of them.
+- The thread gets a table of the plans (fields, exposures, open-shutter
+  hours, the localization probability OneRing says each covers, and the time
+  window) and an animated GIF per plan: DECam's CCD layout appearing visit by
+  visit over the localization, coloured by pass.
+- OneRing needs Main-Injector's own environment, so it runs as a separate
+  process: set `onering.main_injector_dir` to a Main-Injector checkout and
+  `onering.python` to that environment's interpreter. Its post to the DESGW
+  website API is suppressed (a bot re-planning one event fourteen times must
+  not do that).
+- A multi-band plan is given to OneRing as one visit per pointing as long as
+  all its bands together, so its timing counts every exposure; the visit is
+  then expanded into one exposure per band, alternating the band order
+  between consecutive pointings to save filter changes.
+- OneRing finds no pointings at all if its outer probability level is more
+  than the pointings hold, so that level is capped at what they cover (by
+  OneRing's own measure), and the reply says so.
+
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra
 (`pip install -e ".[strategy]"`) for gwemopt.
@@ -335,7 +362,8 @@ decam_chatterbox/
   astro/          skymap credible regions, the CTIO almanac, accessible dark hours
   plots/          dark-hours map with the localization contour drawn on it
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
-  strategy/       observing strategy for a triggered event: gwemopt pointings
+  strategy/       observing strategy for a triggered event: gwemopt pointings,
+                  ordered with OneRing (onering_runner.py runs in Main-Injector's env)
   heartbeat.py    the hourly "still running" post and the shutdown notice (serve only)
   slackbot/       Block Kit construction, delivery
   app.py          decode -> observability -> priority -> post, in one pass

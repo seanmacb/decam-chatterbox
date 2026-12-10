@@ -10,7 +10,7 @@ from ..models import Localization
 from .footprint import add_footprints
 from .style import localization_levels, sky_projection, use_headless_backend
 
-__all__ = ["PASS_COLORS", "skymap_axes", "plot_pointings"]
+__all__ = ["PASS_COLORS", "skymap_axes", "plot_pointings", "animate_plan"]
 
 logger = logging.getLogger(__name__)
 
@@ -130,4 +130,92 @@ def plot_pointings(
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
     logger.info("Wrote %s", out_path)
+    return out_path
+
+
+def animate_plan(
+    localization: Localization,
+    visits: list[dict],
+    out_path: str | Path,
+    title: str,
+    max_frames: int = 60,
+    fps: float = 4.0,
+    hold_frames: int = 8,
+) -> Path:
+    """Animated GIF of a plan's visits appearing in order over the map.
+
+    Each visit is drawn as DECam's CCD layout, coloured by pass. A plan with
+    more visits than `max_frames` adds several per frame, so a long plan
+    still loops in about 15 s.
+
+    Parameters
+    ----------
+    localization : `Localization`
+        Map to draw underneath.
+    visits : `list` [`dict`]
+        In order, each with ``ra``, ``dec``, ``pass`` and (optionally)
+        ``mjd``.
+    out_path : `str` or `pathlib.Path`
+        GIF destination.
+    title : `str`
+        First line of each frame's title; the second gives progress and the
+        time of the latest visit.
+    max_frames : `int`
+        Upper limit on drawing frames, before the final hold.
+    fps : `float`
+        Frames per second.
+    hold_frames : `int`
+        Extra copies of the final frame, so the complete plan is visible
+        before the loop restarts.
+
+    Returns
+    -------
+    path : `pathlib.Path`
+    """
+    from astropy.time import Time
+    from matplotlib import animation
+    from matplotlib import pyplot as plt
+    from matplotlib.lines import Line2D
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = skymap_axes(localization, figsize=(6.5, 6.0), dpi=90)
+
+    groups = []
+    for visit in visits:
+        color = PASS_COLORS.get(int(visit.get("pass", 1)), PASS_COLORS[1])
+        patches = add_footprints(ax, visit["ra"], visit["dec"], edgecolor=color, linewidth=0.4, zorder=4)
+        for patch in patches:
+            patch.set_visible(False)
+        groups.append(patches)
+
+    passes = sorted({int(v.get("pass", 1)) for v in visits}) or [1]
+    handles = [Line2D([], [], color=PASS_COLORS[p], lw=1.2, label=f"Pass {p}") for p in passes]
+    handles += [
+        Line2D([], [], color="black", lw=0.9, ls="-", label="50% credible region"),
+        Line2D([], [], color="black", lw=0.9, ls="--", label="90% credible region"),
+    ]
+    ax.legend(handles=handles, loc="upper right", fontsize=7, framealpha=0.85)
+    heading = ax.set_title(title, fontsize=8)
+
+    n = len(visits)
+    step = max(1, int(np.ceil(n / max_frames)))
+    ends = list(range(step, n, step)) + [n]
+    ends += [n] * hold_frames
+    shown = [0]
+
+    def draw(end):
+        for group in groups[shown[0] : end]:
+            for patch in group:
+                patch.set_visible(True)
+        shown[0] = max(shown[0], end)
+        when = visits[end - 1].get("mjd") if end else None
+        stamp = Time(when, format="mjd").utc.strftime("%Y-%m-%d %H:%M UTC") if when else ""
+        heading.set_text(f"{title}\nvisit {end}/{n}  {stamp}")
+        return []
+
+    anim = animation.FuncAnimation(fig, draw, frames=ends, blit=False, repeat=False)
+    anim.save(str(out_path), writer=animation.PillowWriter(fps=fps))
+    plt.close(fig)
+    logger.info("Wrote %s (%d frames)", out_path, len(ends))
     return out_path

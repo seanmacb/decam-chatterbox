@@ -6,6 +6,9 @@ The stages, each failing on its own without losing what came before it:
    gwemopt covering the localization.
 2. Post the plan, with a plot of the fields over the localization, as a
    reply in the alert's thread.
+3. `decam_chatterbox.strategy.onering.run_onering_plans`: order those fields
+   with OneRing for every band/pass configuration, write each plan as a CTIO
+   JSON, and post a summary with an animated GIF per plan to the thread.
 
 Everything is written under ``paths.work_dir/strategy/{id}/{alert_type}/``.
 """
@@ -19,6 +22,7 @@ from ..config import Config
 from ..models import Trigger
 from ..priority import PriorityAssessment
 from ..slackbot.client import PostedMessage, SlackPoster
+from .onering import OneRingResult, run_onering_plans
 from .pointings import PointingPlan, select_pointings
 
 __all__ = ["StrategyReport", "should_trigger", "strategy_dir", "run_strategy"]
@@ -35,6 +39,7 @@ class StrategyReport:
     trigger: Trigger
     out_dir: Path
     plan: PointingPlan | None = None
+    plans: list[OneRingResult] = field(default_factory=list)
     files: list[Path] = field(default_factory=list)
     plots: list[Path] = field(default_factory=list)
     posted: list[PostedMessage] = field(default_factory=list)
@@ -196,5 +201,67 @@ def run_strategy(
         thread,
     )
 
+    if plan.n_pointings:
+        _order_with_onering(trigger, config, poster, thread, report, label)
+
     report.elapsed_s = time.monotonic() - started
     return report
+
+
+def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
+    """Stage 3: OneRing plans, their GIFs, and the summary post."""
+    from ..plots.strategy import animate_plan
+    from ..slackbot.blocks import build_onering_blocks
+
+    cfg = config.onering
+    if not cfg.enabled:
+        return
+    if not cfg.main_injector_dir:
+        report.warnings.append("OneRing not run: onering.main_injector_dir is not set")
+        return
+    hexfile = report.out_dir / "pointings_hexfile.txt"
+    try:
+        report.plans = run_onering_plans(trigger, hexfile, cfg, report.out_dir)
+    except Exception as exc:
+        logger.error("OneRing failed for %s: %s", trigger.superevent_id, exc, exc_info=True)
+        report.warnings.append(f"OneRing failed: {exc}")
+        return
+    for result in report.plans:
+        if result.error:
+            report.warnings.append(f"OneRing {result.name}: {result.error}")
+        elif result.json_path is not None:
+            report.files.append(result.json_path)
+
+    gifs = []
+    if cfg.gifs and trigger.localization is not None:
+        for result in report.plans:
+            if not result.ok:
+                continue
+            title = (
+                f"{trigger.superevent_id}: {result.configuration.bands}, {result.configuration.passes} pass"
+                f"{'es' if result.configuration.passes > 1 else ''}, {cfg.exptime_s:g} s per band"
+            )
+            try:
+                result.gif_path = animate_plan(
+                    trigger.localization,
+                    result.visits,
+                    report.out_dir / f"{trigger.superevent_id}_{result.name}.gif",
+                    title=title,
+                )
+                gifs.append(result.gif_path)
+            except Exception as exc:
+                logger.error("Could not animate %s: %s", result.name, exc)
+                report.warnings.append(f"GIF for {result.name} failed: {exc}")
+    report.plots.extend(gifs)
+
+    blocks = build_onering_blocks(trigger, report.plans, cfg, report.out_dir)
+    n_ok = sum(r.ok for r in report.plans)
+    _post(
+        poster,
+        report,
+        blocks,
+        f"{trigger.superevent_id}: {n_ok} OneRing observing plans",
+        gifs,
+        f"{label}_onering",
+        thread,
+    )

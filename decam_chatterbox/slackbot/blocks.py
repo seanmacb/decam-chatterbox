@@ -23,6 +23,7 @@ __all__ = [
     "build_trigger_blocks",
     "build_failure_blocks",
     "build_pointings_blocks",
+    "build_onering_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -429,6 +430,64 @@ def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, An
             f"Selection order is most new probability first, not an observing order. "
             f"Saved to `{out_dir}`. Proposed automatically; check it before sending anything to the "
             "telescope."
+        )
+    )
+    return blocks
+
+
+def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dict[str, Any]]:
+    """The thread reply summarizing every OneRing plan.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    results : `list` [`decam_chatterbox.strategy.onering.OneRingResult`]
+        One per band/pass configuration, failures included.
+    config : `decam_chatterbox.config.OneRingConfig`
+        For the exposure time and dither.
+    out_dir : `pathlib.Path`
+        Where the plans were saved.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    ok = [r for r in results if r.ok]
+    lines = [
+        f":world_map: *OneRing observing plans for {trigger.superevent_id}*: {len(ok)} of {len(results)} "
+        f"configurations, {config.exptime_s:g} s per band, second pass dithered by "
+        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg."
+    ]
+    if ok:
+        header = f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'P(loc)':>6}  window (UTC)"
+        rows = [header]
+        for r in ok:
+            window = r.window
+            span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
+            prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
+            rows.append(
+                f"{r.name:<12} {r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {prob:>6}  {span}"
+            )
+        lines.append("```" + "\n".join(rows) + "```")
+        capped = {
+            round(r.prob_outer, 3)
+            for r in ok
+            if r.prob_outer is not None and r.prob_outer < config.prob_outer - 1e-6
+        }
+        if capped:
+            lines.append(
+                f"OneRing's outer probability level was capped at {min(capped):.0%}: the gwemopt pointings "
+                "cover no more than that by OneRing's own measure."
+            )
+    failed = [r for r in results if not r.ok]
+    if failed:
+        lines.append("*Not planned:* " + "; ".join(f"{r.name}: {r.error or 'no visits'}" for r in failed[:6]))
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
+            f"time. One CTIO JSON per plan, plus strategies.json, saved to `{out_dir}`. Animated GIFs follow."
         )
     )
     return blocks

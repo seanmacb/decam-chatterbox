@@ -17,6 +17,7 @@ from decam_chatterbox.strategy.run import run_strategy, should_trigger
 @pytest.fixture
 def strategy_config(config):
     config.strategy.enabled = True
+    config.onering.enabled = False  # tests/test_onering.py covers it
     return config
 
 

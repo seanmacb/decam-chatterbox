@@ -1,0 +1,261 @@
+"""Tests for the OneRing stage of the strategy.
+
+The real OneRing needs Main-Injector, pyslalib and its data files, so these
+tests run `onering_runner.py` against a small fake Main-Injector with the
+same module names and call signatures. That exercises everything
+decam-chatterbox does around ``run_or`` -- the subprocess, the API stub, the
+one-pass patch, the probability cap, capturing times -- without any of it.
+"""
+
+import json
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+from astropy.time import Time
+from conftest import make_notice, make_skymap_bytes
+
+from decam_chatterbox.config import OneRingConfig
+from decam_chatterbox.ingest.decode import decode_notice
+from decam_chatterbox.strategy.onering import (
+    expand_exposures,
+    plan_configurations,
+    run_onering_plans,
+    visit_seconds,
+)
+
+FAKE_MODULES = {
+    "hp2np.py": """
+        import numpy as np
+        def hp2np(path, degrade=False, field=0):
+            return np.array([0.0, 1.0]), np.array([0.0, 1.0]), np.array([0.5, 0.5])
+    """,
+    "hexalate.py": """
+        import numpy as np
+        def getHexCenters(path):
+            ra, dec = np.genfromtxt(path, unpack=True, usecols=(0, 1), comments="#")
+            return np.atleast_1d(ra), np.atleast_1d(dec), None
+    """,
+    "decam2hp.py": """
+        import numpy as np
+        def buildtree(ra, dec, nsides=64, recompute=True):
+            return None, None, None
+        def hexalateMapWithoutOverlap(ra, dec, vals, tree, ra_c, dec_c, camera, verbose=False):
+            # The hexes hold 60% of the probability in total.
+            return np.full(len(ra_c), 0.6 / len(ra_c))
+    """,
+    "jsonMaker.py": """
+        import json
+        def writeJson(ra, dec, exp, filt, trigger_id, trigger_type, propid, skymap, jsonFilename):
+            with open(jsonFilename, "w") as f:
+                json.dump({"ra": list(map(float, ra)), "filt": list(filt)}, f)
+    """,
+    "awesomeness_functions.py": """
+        def mjd_to_date_time(mjd, with_date=False):
+            return str(mjd)
+    """,
+    "hex_object.py": """
+        class HexObject:
+            def __init__(self, ra, dec):
+                self.ra, self.dec = ra, dec
+                self.dither = [0.0, 0.0]
+                self.observed_time = None
+            def observe_hex(self, mjd):
+                self.observed_time = mjd
+                if self.dither == [0.0, 0.0]:
+                    self.dither = [0.06389, 0.287436]
+    """,
+    # Just enough of run_or's behaviour: every hex once, a dithered second
+    # pass of each hex whose dither observe_hex moved, times printed in
+    # order, the JSON written, and a post to the DESGW API at the end.
+    "OneRing.py": """
+        import json
+        import numpy as np
+        import awesomeness_functions as af
+        import hex_object
+        import hexalate
+        import jsonMaker
+        import desgw_db_writer.api as DESGWApi
+
+        def run_or(skymap, outer, inner, flt, exp_inner, exp_outer, mjd, detP, creationTime, alertNum,
+                   resolution=64, hexFile=None, trigger_id="", trigger_type="bright", propid="",
+                   jsonFilename="des-gw.json", plot_numbers=False, manual=False, stop_mjd=None, verbose=True):
+            with open("called.json", "w") as f:
+                json.dump({"outer": outer, "inner": inner, "flt": flt, "exp": exp_inner}, f)
+            ra_c, dec_c, _ = hexalate.getHexCenters(hexFile)
+            ra, dec, filt, second = [], [], [], []
+            t = mjd + 0.5
+            for r, d in zip(ra_c, dec_c):
+                h = hex_object.HexObject(r, d)
+                ra.append(r); dec.append(d); filt.append(flt[0])
+                h.observe_hex(t)
+                if h.dither == [0.06389, 0.287436]:
+                    second.append(h)
+            for h in second:
+                ra.append(h.ra + h.dither[0]); dec.append(h.dec + h.dither[1]); filt.append(flt[1])
+            for i in range(len(ra)):
+                print(af.mjd_to_date_time(t + i * 0.002))
+            jsonMaker.writeJson(np.array(ra), np.array(dec), [exp_inner[0]] * len(ra), filt,
+                                "LIGO/Virgo", trigger_type, propid, skymap, jsonFilename)
+            DESGWApi.DESGWApi().update_trigger_by_day({"trigger_label": trigger_id})
+            return 0.42, 0.42
+    """,
+}
+
+
+@pytest.fixture
+def fake_main_injector(tmp_path) -> Path:
+    root = tmp_path / "Main-Injector"
+    (root / "python").mkdir(parents=True)
+    (root / "data").mkdir()
+    for name, source in FAKE_MODULES.items():
+        (root / "python" / name).write_text(textwrap.dedent(source))
+    return root
+
+
+@pytest.fixture
+def onering_config(fake_main_injector) -> OneRingConfig:
+    cfg = OneRingConfig()
+    cfg.main_injector_dir = str(fake_main_injector)
+    cfg.python = sys.executable
+    cfg.bands = ["gi", "riz"]
+    cfg.passes = [1, 2]
+    cfg.gifs = False
+    return cfg
+
+
+@pytest.fixture
+def trigger(config):
+    notice = make_notice(skymap_bytes=make_skymap_bytes(radius_deg=3.0, nside=32))
+    return decode_notice(notice, skymap_dir=Path(config.paths.work_dir) / "skymaps")
+
+
+@pytest.fixture
+def hexfile(tmp_path) -> Path:
+    path = tmp_path / "hex.txt"
+    path.write_text("# RA DEC\n60.0 -40.0\n-170.0 -41.5\n")
+    return path
+
+
+# ----------------------------------------------------------- pure functions
+
+
+def test_plan_configurations_cross_bands_and_passes():
+    cfg = OneRingConfig()
+    names = [c.name for c in plan_configurations(cfg)]
+    assert len(names) == 14
+    assert names[0] == "griz_1pass" and names[-1] == "riz_2pass"
+
+
+def test_visit_seconds_counts_overheads_between_bands_only():
+    cfg = OneRingConfig()
+    assert visit_seconds(1, cfg) == 90.0
+    assert visit_seconds(4, cfg) == pytest.approx(4 * 90 + 3 * 28.6)
+
+
+def test_expand_exposures_alternates_band_order_and_wraps_ra():
+    visits = [
+        {"ra": -170.0, "dec": -40.0, "hex_ra": -170.0, "hex_dec": -40.0, "pass": 1, "mjd": 1.0},
+        {"ra": 60.0, "dec": -41.0, "hex_ra": 60.0, "hex_dec": -41.0, "pass": 1, "mjd": 1.1},
+    ]
+    exposures = expand_exposures(visits, "griz", OneRingConfig(), "S260814a")
+    assert [e["filter"] for e in exposures] == list("griz") + list("zirg")
+    assert exposures[0]["RA"] == pytest.approx(190.0)
+    assert all(e["expTime"] == 90 for e in exposures)
+    assert {"expType", "object", "filter", "RA", "dec", "propid", "comment"} <= set(exposures[0])
+
+
+def test_expand_exposures_applies_a_custom_dither_to_second_passes():
+    cfg = OneRingConfig()
+    cfg.dither_deg = [0.5, -0.5]
+    visits = [{"ra": 10.06389, "dec": -39.712564, "hex_ra": 10.0, "hex_dec": -40.0, "pass": 2, "mjd": 1.0}]
+    (exposure,) = expand_exposures(visits, "i", cfg, "S260814a")
+    assert exposure["RA"] == pytest.approx(10.5)
+    assert exposure["dec"] == pytest.approx(-40.5)
+
+
+# --------------------------------------------------- the runner, faked out
+
+
+def test_run_onering_plans_with_fake_main_injector(trigger, onering_config, hexfile, tmp_path):
+    out_dir = tmp_path / "strategy"
+    results = run_onering_plans(trigger, hexfile, onering_config, out_dir, start=Time(61000.0, format="mjd"))
+    assert [r.name for r in results] == ["gi_1pass", "riz_1pass", "gi_2pass", "riz_2pass"]
+    assert all(r.ok for r in results), [r.error for r in results]
+
+    by_name = {r.name: r for r in results}
+    one, two = by_name["gi_1pass"], by_name["gi_2pass"]
+    # One pass: the patched observe_hex keeps every hex out of the second
+    # pass queue.
+    assert [v["pass"] for v in one.visits] == [1, 1]
+    assert [v["pass"] for v in two.visits] == [1, 1, 2, 2]
+    assert two.n_pointings == 2
+    assert len(two.exposures) == 8  # 4 visits x 2 bands
+    assert all(v["mjd"] is not None for v in two.visits)
+    assert two.local_prob == pytest.approx(0.42)
+
+    # The outer level is capped at what the hexes hold (0.6 in the fake).
+    called = json.loads((out_dir / "onering" / "gi_2pass" / "called.json").read_text())
+    assert called["outer"] == pytest.approx(0.6 * 0.999)
+    assert called["inner"] == pytest.approx(0.5)
+    assert called["flt"] == "gg"
+    assert called["exp"][0] == pytest.approx(visit_seconds(2, onering_config))
+
+    # The DESGW API post was intercepted, not made.
+    raw = json.loads((out_dir / "onering" / "gi_2pass" / "result.json").read_text())
+    assert raw["api_calls_suppressed"] == 1
+
+    saved = json.loads(two.json_path.read_text())
+    assert len(saved) == 8
+    summary = json.loads((out_dir / "strategies.json").read_text())
+    assert [s["name"] for s in summary] == [r.name for r in results]
+
+
+def test_run_onering_reports_a_missing_main_injector(trigger, onering_config, hexfile, tmp_path):
+    onering_config.main_injector_dir = str(tmp_path / "nowhere")
+    results = run_onering_plans(trigger, hexfile, onering_config, tmp_path / "out")
+    assert results and all(not r.ok for r in results)
+    assert "OneRing.py" in results[0].error
+
+
+def test_run_onering_reports_a_crash_in_onering(
+    trigger, onering_config, hexfile, tmp_path, fake_main_injector
+):
+    (fake_main_injector / "python" / "OneRing.py").write_text(
+        "def run_or(*a, **k):\n    raise RuntimeError('bang')\n"
+    )
+    results = run_onering_plans(trigger, hexfile, onering_config, tmp_path / "out")
+    assert all("bang" in r.error for r in results)
+
+
+def test_run_strategy_posts_onering_plans_in_the_thread(compact_strategy_config, onering_config):
+    pytest.importorskip("gwemopt")
+    from decam_chatterbox.slackbot.client import PostedMessage, SlackPoster
+    from decam_chatterbox.strategy.run import run_strategy
+
+    config, trigger = compact_strategy_config
+    config.onering = onering_config
+    config.onering.bands = ["gi"]
+    config.onering.passes = [2]
+    config.onering.gifs = True
+    poster = SlackPoster(config)
+    report = run_strategy(trigger, config, poster=poster, thread=PostedMessage(channel="#c", ts="1.2"))
+
+    assert not report.warnings, report.warnings
+    assert len(report.plans) == 1 and report.plans[0].ok
+    assert report.plans[0].gif_path is not None and report.plans[0].gif_path.is_file()
+    assert len(report.posted) == 2  # the pointings, then the plans
+    payload = json.loads((poster.output_dir / "S260814a_preliminary_strategy_onering.json").read_text())
+    assert payload["channel"] == "#c"
+    assert "gi_2pass" in json.dumps(payload["blocks"])
+    assert payload["files"] == [str(report.plans[0].gif_path)]
+
+
+@pytest.fixture
+def compact_strategy_config(config):
+    config.strategy.enabled = True
+    config.strategy.nside = 128
+    notice = make_notice(skymap_bytes=make_skymap_bytes(ra=60.0, dec=-40.0, radius_deg=2.5, nside=64))
+    trigger = decode_notice(notice, skymap_dir=Path(config.paths.work_dir) / "skymaps")
+    return config, trigger
