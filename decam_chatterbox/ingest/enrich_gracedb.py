@@ -1,8 +1,10 @@
-"""Best-effort enrichment of a GW trigger from GraceDB: the chirp mass.
+"""The binned chirp mass: from the notice when it carries it, else GraceDB.
 
-The notice schema carries no field for chirp mass; GraceDB publishes a binned
-estimate as ``mchirp_source.json`` (preliminary) or ``mchirp_source_PE.json``
-(later updates) for significant CBC events. Everything else -- distance, FAR,
+Notices from LVK user guide v31 onward carry the binned source-frame chirp
+mass as ``event.mchirp_source``; that is used directly, with no network
+call. Older notices do not, and for those GraceDB publishes the same object
+as ``mchirp_source.json`` (preliminary) or ``mchirp_source_PE.json`` (later
+updates) for significant CBC events. Everything else -- distance, FAR,
 classification, properties, the skymap -- is already on `Trigger` from the
 notice itself, so unlike chatterbox's Rubin-side enrichment (which recovers
 the *entire* localization and event record from GraceDB), this is a small,
@@ -14,10 +16,8 @@ import logging
 import re
 import time
 
-import numpy as np
-
 from ..config import EnrichConfig
-from ..models import GwEnrichment, Trigger
+from ..models import ChirpMassBins, GwEnrichment, Trigger
 
 __all__ = ["is_superevent_id", "enrich_chirp_mass"]
 
@@ -49,11 +49,29 @@ def _client(config: EnrichConfig):
     return GraceDb(service_url=config.gracedb_service_url, fail_if_noauth=False)
 
 
+def _summarize(bins: ChirpMassBins, enrichment: GwEnrichment, source: str) -> bool:
+    """Put `bins` and their summary numbers on `enrichment`.
+
+    Returns
+    -------
+    ok : `bool`
+        False when the bins hold no probability at all.
+    """
+    if bins.normalized.sum() <= 0:
+        return False
+    enrichment.bins = bins
+    enrichment.source = source
+    enrichment.chirp_mass_median = bins.median
+    enrichment.chirp_mass_prob_above_44 = bins.prob_at_least(_CHIRP_MASS_THRESHOLD_MSUN)
+    return True
+
+
 def _read_chirp_mass(payload: bytes, enrichment: GwEnrichment) -> bool:
-    """Summarize a ``mchirp_source*.json`` payload onto `enrichment`.
+    """Summarize a GraceDB ``mchirp_source*.json`` payload onto `enrichment`.
 
     GraceDB serves this as ``{"bin_edges": [...], "probabilities": [...]}``
-    with one more edge than probability.
+    with one more edge than probability -- the same object as the notice's
+    ``event.mchirp_source``.
 
     Returns
     -------
@@ -61,23 +79,12 @@ def _read_chirp_mass(payload: bytes, enrichment: GwEnrichment) -> bool:
         True when a value was found.
     """
     data = json.loads(payload)
-    edges = np.asarray(data["bin_edges"], dtype=float)
-    probs = np.asarray(data["probabilities"], dtype=float)
-    if edges.size != probs.size + 1:
+    try:
+        bins = ChirpMassBins(bin_edges=list(data["bin_edges"]), probabilities=list(data["probabilities"]))
+    except ValueError:
         logger.debug("mchirp_source.json has an unexpected shape for %s", enrichment.superevent_id)
         return False
-    total = probs.sum()
-    if total <= 0:
-        return False
-    probs = probs / total
-    centers = 0.5 * (edges[:-1] + edges[1:])
-    # searchsorted rather than interpolation: the distribution is often a
-    # single populated bin, which makes the CDF flat and interpolation
-    # ill-defined.
-    median_bin = min(int(np.searchsorted(np.cumsum(probs), 0.5)), centers.size - 1)
-    enrichment.chirp_mass_median = float(centers[median_bin])
-    enrichment.chirp_mass_prob_above_44 = float(probs[centers > _CHIRP_MASS_THRESHOLD_MSUN].sum())
-    return True
+    return _summarize(bins, enrichment, "GraceDB")
 
 
 def enrich_chirp_mass(trigger: Trigger, config: EnrichConfig) -> GwEnrichment | None:
@@ -93,12 +100,20 @@ def enrich_chirp_mass(trigger: Trigger, config: EnrichConfig) -> GwEnrichment | 
     Returns
     -------
     enrichment : `GwEnrichment` or None
-        None when the source is not a superevent id, the event is a
-        retraction or has no CBC classification, or enrichment is disabled.
+        From the notice whenever it carries ``mchirp_source`` (whatever
+        `config` says, since that costs nothing). Otherwise None when the
+        source is not a superevent id, the event is a retraction or has no
+        CBC classification, or GraceDB enrichment is disabled.
     """
+    if trigger.is_retraction:
+        return None
+    if trigger.mchirp_source is not None:
+        enrichment = GwEnrichment(superevent_id=trigger.superevent_id)
+        if _summarize(trigger.mchirp_source, enrichment, "notice"):
+            return enrichment
     if not config.gracedb:
         return None
-    if trigger.is_retraction or trigger.is_burst:
+    if trigger.is_burst:
         return None
     if not is_superevent_id(trigger.superevent_id):
         logger.debug("%s is not a superevent id; skipping GraceDB enrichment", trigger.superevent_id)

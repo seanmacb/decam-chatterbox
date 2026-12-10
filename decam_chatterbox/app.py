@@ -28,6 +28,7 @@ from .ingest.decode import decode_notice
 from .ingest.enrich_gracedb import enrich_chirp_mass
 from .models import Trigger
 from .plots.darkhours import plot_dark_hours, region_hours_summary
+from .plots.mchirp import plot_chirp_mass_bins
 from .priority import PriorityAssessment, assess_priority
 from .slackbot.blocks import build_failure_blocks, build_trigger_blocks, plain_text_summary
 from .slackbot.client import PostedMessage, SlackPoster
@@ -146,6 +147,25 @@ def process_notice(
             except Exception as exc:
                 logger.error("Could not render the dark-hours plot: %s", exc)
                 warnings.append(f"dark-hours plot failed: {exc}")
+
+        # Attached to the alert's own post, so it is in the channel well
+        # before any observing strategy (which follows in the thread).
+        enrichment = trigger.enrichment
+        if enrichment is not None and enrichment.bins is not None:
+            try:
+                plots.append(
+                    plot_chirp_mass_bins(
+                        enrichment.bins,
+                        out_dir / f"{trigger.superevent_id}_mchirp.png",
+                        title=(
+                            f"{trigger.superevent_id} ({trigger.alert_type}): binned source-frame chirp mass"
+                        ),
+                        source="alert notice" if enrichment.source == "notice" else enrichment.source,
+                    )
+                )
+            except Exception as exc:
+                logger.error("Could not render the chirp-mass plot: %s", exc)
+                warnings.append(f"chirp-mass plot failed: {exc}")
 
     blocks = build_trigger_blocks(trigger, events, dark_hours, dark_stats, config, priority=priority)
     text = plain_text_summary(trigger, priority)
