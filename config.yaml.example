@@ -143,6 +143,12 @@ strategy:
   # `serve` only: run the strategy on a background thread so the next alert
   # is not held up behind it.
   background: true
+  # After the plans, post the airmass of each plan's pointings from CTIO over
+  # the next `airmass_days` days, with the best (lowest median airmass) time
+  # in each night's dark time. Uses dark_hours.airmass_limit and
+  # dark_hours.sun_alt_limit_deg.
+  airmass_plots: true
+  airmass_days: 3
 
 onering:
   # Order the strategy's pointings with Main-Injector's OneRing, once per

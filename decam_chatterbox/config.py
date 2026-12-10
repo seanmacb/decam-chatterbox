@@ -220,6 +220,10 @@ class StrategyConfig:
     #: In `serve`, run the strategy on a background thread so the next alert
     #: is not held up behind it.
     background: bool = True
+    #: Post, after the plans, the airmass of each plan's pointings from CTIO
+    #: over the next `airmass_days` days, with the best time each night.
+    airmass_plots: bool = True
+    airmass_days: float = 3.0
 
 
 @dataclass

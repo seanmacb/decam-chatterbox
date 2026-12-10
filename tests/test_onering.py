@@ -245,7 +245,10 @@ def test_run_strategy_posts_onering_plans_in_the_thread(compact_strategy_config,
     assert not report.warnings, report.warnings
     assert len(report.plans) == 1 and report.plans[0].ok
     assert report.plans[0].gif_path is not None and report.plans[0].gif_path.is_file()
-    assert len(report.posted) == 2  # the pointings, then the plans
+    assert len(report.posted) == 3  # the pointings, the plans, then the airmass
+    airmass = json.loads((poster.output_dir / "S260814a_preliminary_strategy_airmass.json").read_text())
+    assert "gi_2pass" in json.dumps(airmass["blocks"])
+    assert len(airmass["files"]) == 1
     payload = json.loads((poster.output_dir / "S260814a_preliminary_strategy_onering.json").read_text())
     assert payload["channel"] == "#c"
     assert "gi_2pass" in json.dumps(payload["blocks"])

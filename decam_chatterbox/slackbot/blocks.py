@@ -24,6 +24,7 @@ __all__ = [
     "build_failure_blocks",
     "build_pointings_blocks",
     "build_onering_blocks",
+    "build_airmass_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -489,6 +490,45 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
             "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
             f"time. One CTIO JSON per plan, plus strategies.json, saved to `{out_dir}`. Animated GIFs follow."
         )
+    )
+    return blocks
+
+
+def build_airmass_blocks(
+    trigger: Trigger, rows, days: float, sun_alt_limit_deg: float
+) -> list[dict[str, Any]]:
+    """The thread reply with the best time to observe each plan, per night.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    rows : `list` [`tuple`]
+        Per plan: its name, and a list with, per night, the time
+        (`~astropy.time.Time`) of lowest median airmass and that airmass.
+    days : `float`
+        Length of the window plotted.
+    sun_alt_limit_deg : `float`
+        Sun altitude defining night.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    lines = [
+        f":clock3: *Airmass from CTIO for {trigger.superevent_id}*, next {days:g} days: best time each night "
+        f"(lowest median airmass of the plan's pointings, Sun below {sun_alt_limit_deg:g} deg)."
+    ]
+    table = []
+    for name, nights in rows:
+        cells = [f"{when.utc.strftime('%m-%d %H:%M')} X={value:.2f}" for when, value in nights] or [
+            "not observable"
+        ]
+        table.append(f"{name:<12} " + "  |  ".join(cells))
+    lines.append("```" + "\n".join(table) + "```")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context("Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan.")
     )
     return blocks
 

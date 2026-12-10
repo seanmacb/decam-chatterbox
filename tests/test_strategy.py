@@ -138,8 +138,9 @@ def test_run_strategy_writes_and_posts_in_the_thread(compact_notice, strategy_co
     assert report.plan is not None and report.plan.n_pointings > 0
     assert (report.out_dir / "pointings.json").is_file()
     assert (report.out_dir / "pointings_hexfile.txt").is_file()
-    assert len(report.plots) == 1 and report.plots[0].is_file()
-    assert len(report.posted) == 1
+    # The pointings plot, and (OneRing being off) one airmass plot for them.
+    assert len(report.plots) == 2 and all(p.is_file() for p in report.plots)
+    assert len(report.posted) == 2
     payload = json.loads((poster.output_dir / "S260814a_preliminary_strategy_pointings.json").read_text())
     assert payload["channel"] == "#decam-gw-alerts"
     assert "DECam pointings" in json.dumps(payload["blocks"])

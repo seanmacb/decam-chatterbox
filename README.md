@@ -200,6 +200,15 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
   than the pointings hold, so that level is capped at what they cover (by
   OneRing's own measure), and the reply says so.
 
+**Finally, when to take each plan.** A last reply in the thread plots, for
+each plan, the airmass of its pointings from CTIO over the next
+`strategy.airmass_days` days (default 3): the probability-weighted median and
+10-90% spread, nights shaded (Sun below -12 and -18 deg), the airmass limit,
+OneRing's own planned window, and a marker at the lowest median airmass in
+each night with its time in UTC and Chile local time. The same best times are
+listed in the message as a table. Without OneRing, one plot covers all of
+gwemopt's pointings.
+
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra
 (`pip install -e ".[strategy]"`) for gwemopt.

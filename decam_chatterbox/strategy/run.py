@@ -9,6 +9,8 @@ The stages, each failing on its own without losing what came before it:
 3. `decam_chatterbox.strategy.onering.run_onering_plans`: order those fields
    with OneRing for every band/pass configuration, write each plan as a CTIO
    JSON, and post a summary with an animated GIF per plan to the thread.
+4. The airmass of each plan's fields from CTIO over the next
+   ``strategy.airmass_days`` days, one plot per plan, posted to the thread.
 
 Everything is written under ``paths.work_dir/strategy/{id}/{alert_type}/``.
 """
@@ -203,6 +205,8 @@ def run_strategy(
 
     if plan.n_pointings:
         _order_with_onering(trigger, config, poster, thread, report, label)
+        if config.strategy.airmass_plots:
+            _airmass_timing(trigger, config, poster, thread, report, label)
 
     report.elapsed_s = time.monotonic() - started
     return report
@@ -263,5 +267,80 @@ def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
         f"{trigger.superevent_id}: {n_ok} OneRing observing plans",
         gifs,
         f"{label}_onering",
+        thread,
+    )
+
+
+def _plan_start(trigger: Trigger):
+    """Now, or the event time if that is later (a notice from the future)."""
+    from astropy.time import Time
+
+    start = Time.now()
+    if trigger.event_time is not None and trigger.event_time > start:
+        start = trigger.event_time
+    return start
+
+
+def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
+    """Stage 4: airmass of each plan's pointings over the next nights."""
+    from ..astro.airmass import airmass_track, best_times
+    from ..plots.airmass import plot_airmass
+    from ..slackbot.blocks import build_airmass_blocks
+
+    plan = report.plan
+    days = float(config.strategy.airmass_days)
+    start = _plan_start(trigger)
+    weight_of = {
+        (round(ra % 360.0, 4), round(dec, 4)): p
+        for ra, dec, p in zip(plan.ra_deg, plan.dec_deg, plan.added_prob)
+    }
+
+    # (name, pointings, window) for each plan; all of gwemopt's pointings
+    # when OneRing produced none, so the timing is never missing altogether.
+    targets = []
+    for result in report.plans:
+        if result.ok:
+            fields = sorted({(round(v["hex_ra"] % 360.0, 4), round(v["hex_dec"], 4)) for v in result.visits})
+            targets.append((result.name, fields, result.window))
+    if not targets:
+        targets.append(("all pointings", sorted(weight_of), None))
+
+    plots, rows = [], []
+    for name, fields, window in targets:
+        ra = [f[0] for f in fields]
+        dec = [f[1] for f in fields]
+        weights = [weight_of.get(f, 0.0) for f in fields]
+        try:
+            track = airmass_track(ra, dec, start, days=days, weights=weights)
+            best = best_times(track, config.dark_hours.sun_alt_limit_deg)
+            rows.append((name, [(track.times[i], value) for i, value in best]))
+            safe = name.replace(" ", "_")
+            plots.append(
+                plot_airmass(
+                    track,
+                    report.out_dir / f"{trigger.superevent_id}_{safe}_airmass.png",
+                    title=(
+                        f"{trigger.superevent_id} {name}: airmass of {len(fields)} DECam pointings "
+                        f"from CTIO, next {days:g} days"
+                    ),
+                    airmass_limit=config.dark_hours.airmass_limit,
+                    sun_alt_limit_deg=config.dark_hours.sun_alt_limit_deg,
+                    plan_window=window,
+                )
+            )
+        except Exception as exc:
+            logger.error("Airmass plot for %s failed: %s", name, exc, exc_info=True)
+            report.warnings.append(f"airmass plot for {name} failed: {exc}")
+    report.plots.extend(plots)
+    if not rows:
+        return
+    blocks = build_airmass_blocks(trigger, rows, days, config.dark_hours.sun_alt_limit_deg)
+    _post(
+        poster,
+        report,
+        blocks,
+        f"{trigger.superevent_id}: airmass from CTIO",
+        plots,
+        f"{label}_airmass",
         thread,
     )
