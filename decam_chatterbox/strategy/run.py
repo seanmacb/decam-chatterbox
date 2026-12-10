@@ -1,0 +1,200 @@
+"""Run the observing strategy for a trigger and post it to the alert's thread.
+
+The stages, each failing on its own without losing what came before it:
+
+1. `decam_chatterbox.strategy.pointings.select_pointings`: DECam fields from
+   gwemopt covering the localization.
+2. Post the plan, with a plot of the fields over the localization, as a
+   reply in the alert's thread.
+
+Everything is written under ``paths.work_dir/strategy/{id}/{alert_type}/``.
+"""
+
+import logging
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..config import Config
+from ..models import Trigger
+from ..priority import PriorityAssessment
+from ..slackbot.client import PostedMessage, SlackPoster
+from .pointings import PointingPlan, select_pointings
+
+__all__ = ["StrategyReport", "should_trigger", "strategy_dir", "run_strategy"]
+
+logger = logging.getLogger(__name__)
+
+_TRIGGER_MODES = ("high_priority", "always", "never")
+
+
+@dataclass
+class StrategyReport:
+    """Everything produced by one strategy run, for the CLI and tests."""
+
+    trigger: Trigger
+    out_dir: Path
+    plan: PointingPlan | None = None
+    files: list[Path] = field(default_factory=list)
+    plots: list[Path] = field(default_factory=list)
+    posted: list[PostedMessage] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    elapsed_s: float = 0.0
+
+
+def should_trigger(trigger: Trigger, priority: PriorityAssessment | None, config: Config) -> tuple[bool, str]:
+    """Whether to run the strategy automatically for this notice.
+
+    Returns
+    -------
+    run : `bool`
+    reason : `str`
+        Why not, when `run` is False; why, when True.
+    """
+    cfg = config.strategy
+    if not cfg.enabled:
+        return False, "strategy is disabled"
+    if cfg.trigger not in _TRIGGER_MODES:
+        return False, f"unknown strategy.trigger {cfg.trigger!r} (use one of {', '.join(_TRIGGER_MODES)})"
+    if trigger.is_retraction:
+        return False, "the notice is a retraction"
+    if trigger.localization is None:
+        return False, "the notice has no usable localization"
+    if not trigger.is_real and not cfg.include_mock:
+        return False, "not a real superevent (strategy.include_mock is off)"
+    if cfg.trigger == "never":
+        return False, "strategy.trigger is 'never' (run it by hand with `decam-chatterbox strategy`)"
+    if cfg.trigger == "always":
+        return True, "strategy.trigger is 'always'"
+    if not trigger.is_real:
+        return True, "mock event, strategy.include_mock is on"
+    if priority is not None and priority.is_high_priority:
+        return True, "the alert is high priority"
+    return False, "the alert is not high priority"
+
+
+def strategy_dir(trigger: Trigger, config: Config) -> Path:
+    """Where one notice's strategy products are written."""
+    return (
+        Path(config.paths.work_dir).expanduser()
+        / "strategy"
+        / trigger.superevent_id
+        / trigger.alert_type.lower()
+    )
+
+
+def _skymap_path(trigger: Trigger, config: Config) -> Path:
+    """The notice's skymap, as `decam_chatterbox.ingest.decode` saved it."""
+    name = f"{trigger.superevent_id}_{trigger.alert_type.lower()}.fits"
+    return Path(config.paths.work_dir).expanduser() / "skymaps" / name
+
+
+def _post(poster, report, blocks, text, files, label, thread):
+    """Post one strategy message to the alert's thread; never raises."""
+    if poster is None:
+        return
+    try:
+        kwargs = {"files": files, "label": label}
+        if thread is not None and thread.ts:
+            kwargs.update(channel=thread.channel, thread_ts=thread.ts)
+        else:
+            kwargs["is_test"] = not report.trigger.is_real
+        report.posted.append(poster.post(blocks, text, **kwargs))
+    except Exception as exc:
+        logger.error("Posting the strategy failed: %s", exc)
+        report.warnings.append(f"Slack post of the strategy failed: {exc}")
+
+
+def run_strategy(
+    trigger: Trigger,
+    config: Config,
+    poster: SlackPoster | None = None,
+    thread: PostedMessage | None = None,
+    skymap_path: Path | None = None,
+) -> StrategyReport:
+    """Choose pointings for `trigger` and post them in the alert's thread.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        A decoded notice with a localization.
+    config : `Config`
+        Configuration.
+    poster : `SlackPoster`, optional
+        Delivery. None builds and saves everything without posting.
+    thread : `PostedMessage`, optional
+        The alert's own post. Replies go into its thread; without it (a
+        dry run, or a strategy run by hand) the plan is posted as a message
+        of its own.
+    skymap_path : `pathlib.Path`, optional
+        The skymap FITS file. Defaults to the copy saved when the notice was
+        decoded.
+
+    Returns
+    -------
+    report : `StrategyReport`
+    """
+    from ..plots.strategy import plot_pointings
+    from ..slackbot.blocks import build_pointings_blocks
+
+    started = time.monotonic()
+    out_dir = strategy_dir(trigger, config)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report = StrategyReport(trigger=trigger, out_dir=out_dir)
+    cfg = config.strategy
+    label = f"{trigger.superevent_id}_{trigger.alert_type.lower()}_strategy"
+
+    skymap_path = Path(skymap_path) if skymap_path is not None else _skymap_path(trigger, config)
+    try:
+        if not skymap_path.is_file():
+            raise FileNotFoundError(f"skymap {skymap_path} not found")
+        plan = select_pointings(
+            skymap_path,
+            superevent_id=trigger.superevent_id,
+            alert_type=trigger.alert_type,
+            credible_level=cfg.credible_level,
+            nside=cfg.nside,
+            chip_gaps=cfg.chip_gaps,
+            max_dec_deg=cfg.max_dec_deg,
+            max_pointings=cfg.max_pointings,
+        )
+        report.plan = plan
+        report.files.append(plan.write_json(out_dir / "pointings.json"))
+        report.files.append(plan.write_hex_file(out_dir / "pointings_hexfile.txt"))
+    except Exception as exc:
+        logger.error("Pointing selection failed for %s: %s", trigger.superevent_id, exc, exc_info=True)
+        report.warnings.append(f"pointing selection failed: {exc}")
+        report.elapsed_s = time.monotonic() - started
+        return report
+
+    if plan.n_pointings and trigger.localization is not None:
+        try:
+            report.plots.append(
+                plot_pointings(
+                    trigger.localization,
+                    plan.ra_deg,
+                    plan.dec_deg,
+                    out_dir / f"{trigger.superevent_id}_pointings.png",
+                    title=(
+                        f"{trigger.superevent_id} ({trigger.alert_type}): {plan.n_pointings} DECam pointings "
+                        f"from gwemopt, {plan.covered_prob:.0%} of the probability"
+                    ),
+                )
+            )
+        except Exception as exc:
+            logger.error("Could not plot the pointings: %s", exc)
+            report.warnings.append(f"pointings plot failed: {exc}")
+
+    blocks = build_pointings_blocks(trigger, plan, out_dir)
+    _post(
+        poster,
+        report,
+        blocks,
+        f"{trigger.superevent_id}: {plan.n_pointings} DECam pointings",
+        report.plots,
+        f"{label}_pointings",
+        thread,
+    )
+
+    report.elapsed_s = time.monotonic() - started
+    return report

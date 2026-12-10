@@ -117,6 +117,33 @@ heartbeat:
   # Seconds between posts. 3600 is hourly.
   interval_s: 3600.0
 
+strategy:
+  # Automatic DECam observing strategy, for an event we trigger on. The plan
+  # is posted as a reply in the alert's thread and saved under
+  # paths.work_dir/strategy/<superevent>/<alert type>/. Needs the `strategy`
+  # extra (gwemopt). `decam-chatterbox strategy NOTICE` runs it by hand for
+  # any notice, whatever `trigger` says.
+  enabled: true
+  # high_priority: when the alert meets every `priority` threshold above.
+  # always:        every alert with a localization.
+  # never:         only by hand, with `decam-chatterbox strategy`.
+  trigger: high_priority
+  # Also run for mock/MDC and test events (never high priority), e.g. to
+  # rehearse the pipeline on the hourly mock alert.
+  include_mock: false
+  # Pointings are chosen, from gwemopt's DECam tessellation, until this much
+  # of the localization probability is covered.
+  credible_level: 0.9
+  nside: 256
+  # gwemopt's CCD-level DECam footprint (with chip gaps) instead of a circle.
+  chip_gaps: true
+  # Never choose a field north of this (+30 transits at airmass 2 at CTIO).
+  max_dec_deg: 30.0
+  max_pointings: 500
+  # `serve` only: run the strategy on a background thread so the next alert
+  # is not held up behind it.
+  background: true
+
 paths:
   work_dir: ~/.decam-chatterbox/work
 

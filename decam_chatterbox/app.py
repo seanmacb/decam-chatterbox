@@ -13,7 +13,7 @@ still goes out; if chirp-mass enrichment fails, the post just omits it.
 import logging
 import signal
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ from .plots.darkhours import plot_dark_hours, region_hours_summary
 from .priority import PriorityAssessment, assess_priority
 from .slackbot.blocks import build_failure_blocks, build_trigger_blocks, plain_text_summary
 from .slackbot.client import PostedMessage, SlackPoster
+from .strategy.run import StrategyReport, run_strategy, should_trigger
 
 __all__ = ["TriggerReport", "process_notice", "post_failure", "run_service"]
 
@@ -56,6 +57,12 @@ class TriggerReport:
     elapsed_s: float = 0.0
     #: Non-fatal problems encountered, for reporting in the CLI.
     warnings: list[str] = field(default_factory=list)
+    #: Why the observing strategy did or did not run automatically.
+    strategy_reason: str = ""
+    #: Set when the strategy ran in this call.
+    strategy: StrategyReport | None = None
+    #: Set when the strategy was handed to a background executor instead.
+    strategy_future: Future | None = None
 
 
 def process_notice(
@@ -64,6 +71,7 @@ def process_notice(
     poster: SlackPoster | None = None,
     post: bool = True,
     out_dir: Path | None = None,
+    strategy_executor: Executor | None = None,
 ) -> TriggerReport:
     """Handle one alert notice end to end.
 
@@ -80,6 +88,10 @@ def process_notice(
     out_dir : `pathlib.Path`, optional
         Where the dark-hours plot is written. Defaults to a per-source work
         directory.
+    strategy_executor : `concurrent.futures.Executor`, optional
+        When the alert clears `StrategyConfig.trigger`, run the observing
+        strategy here rather than before returning, so a long strategy does
+        not hold up the next alert. Ignored when not posting.
 
     Returns
     -------
@@ -194,6 +206,24 @@ def process_notice(
                 logger.error("Posting the urgent cross-post failed: %s", exc)
                 warnings.append(f"urgent-channel post failed: {exc}")
 
+    run, report.strategy_reason = should_trigger(trigger, priority, config)
+    logger.info(
+        "Observing strategy for %s: %s (%s)",
+        trigger.superevent_id,
+        "yes" if run else "no",
+        report.strategy_reason,
+    )
+    if run:
+        strategy_poster = (poster or SlackPoster(config)) if post else None
+        if strategy_executor is not None and post:
+            report.strategy_future = strategy_executor.submit(
+                run_strategy_guarded, trigger, config, strategy_poster, report.posted
+            )
+        else:
+            report.strategy = run_strategy_guarded(trigger, config, strategy_poster, report.posted)
+            if report.strategy is not None:
+                warnings.extend(report.strategy.warnings)
+
     report.elapsed_s = time.monotonic() - started
     logger.info(
         "%s (%s) handled in %.2f s (%d plot(s), %d warning(s))",
@@ -204,6 +234,29 @@ def process_notice(
         len(warnings),
     )
     return report
+
+
+def run_strategy_guarded(
+    trigger: Trigger,
+    config: Config,
+    poster: SlackPoster | None,
+    thread: PostedMessage | None,
+) -> StrategyReport | None:
+    """`run_strategy`, with any unexpected failure posted rather than raised.
+
+    Safe to run on a background thread: nothing escapes it.
+    """
+    try:
+        return run_strategy(trigger, config, poster=poster, thread=thread)
+    except Exception as exc:
+        post_failure(
+            "computing the observing strategy",
+            exc,
+            poster,
+            source=trigger.superevent_id,
+            is_test=not trigger.is_real,
+        )
+        return None
 
 
 def post_failure(
@@ -353,12 +406,17 @@ def run_service(config: Config, paths=None) -> int:
     heartbeat.start()
     post_startup(status, config, poster)
 
+    # One strategy at a time, in arrival order: a later notice's plan is
+    # never overtaken by an earlier one's, and two never compete for the CPU.
+    strategy_executor = None
+    if config.strategy.background:
+        strategy_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="strategy")
     handled = 0
     try:
         for record, metadata in source:
             origin = metadata.get("origin") or metadata.get("topic") or metadata.get("transport") or ""
             try:
-                process_notice(record, config, poster=poster)
+                process_notice(record, config, poster=poster, strategy_executor=strategy_executor)
                 handled += 1
                 status.handled = handled
                 status.last_handled_at = Time.now()
@@ -400,5 +458,7 @@ def run_service(config: Config, paths=None) -> int:
     finally:
         heartbeat.stop()
         source.close()
+        if strategy_executor is not None:
+            strategy_executor.shutdown(wait=False, cancel_futures=True)
         _restore_signal_handlers(previous_handlers)
     return handled

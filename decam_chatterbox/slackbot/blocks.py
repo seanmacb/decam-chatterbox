@@ -22,6 +22,7 @@ from ..priority import PriorityAssessment
 __all__ = [
     "build_trigger_blocks",
     "build_failure_blocks",
+    "build_pointings_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -372,7 +373,8 @@ def build_trigger_blocks(
         footer.append(f"Localization source: {trigger.localization.provenance}.")
     footer.append(f"Notice created {trigger.time_created}.")
     footer.append(
-        "This message reports the alert as received; it makes no observing-strategy recommendation."
+        "This message reports the alert as received. An observing strategy, when one is run for this "
+        "event, follows in this thread."
     )
     link = gracedb_link(trigger.superevent_id, trigger.gracedb_url)
     footer.append(format_link_list([("GraceDB", link)]))
@@ -382,6 +384,53 @@ def build_trigger_blocks(
     if len(blocks) > 50:
         logger.warning("Trimming %d blocks to Slack's limit of 50", len(blocks))
         blocks = blocks[:49] + [_context("_Message truncated._")]
+    return blocks
+
+
+def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, Any]]:
+    """The thread reply listing the DECam pointings chosen for a trigger.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plan is for.
+    plan : `decam_chatterbox.strategy.pointings.PointingPlan`
+        The chosen fields.
+    out_dir : `pathlib.Path`
+        Where the plan was saved, quoted so it can be found on disk.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    lines = [
+        f":telescope: *Observing strategy for {trigger.superevent_id}* (`{trigger.alert_type}`)",
+        f"*{plan.n_pointings} DECam pointings* chosen with gwemopt (DECam tessellation"
+        f"{', CCD footprint with chip gaps' if plan.chip_gaps else ''}), covering "
+        f"*{plan.covered_prob:.1%}* of the localization probability "
+        f"(target {plan.credible_level:.0%}).",
+    ]
+    if not plan.reached_target:
+        why = []
+        if plan.unreachable_prob > 0.01:
+            why.append(
+                f"{plan.unreachable_prob:.0%} of the probability is north of Dec {plan.max_dec_deg:+.0f}"
+            )
+        else:
+            why.append("strategy.max_pointings was reached")
+        lines.append(f":warning: Target not reached: {'; '.join(why)}.")
+    if plan.n_pointings:
+        top = ", ".join(f"({ra:.2f}, {dec:+.2f})" for ra, dec in list(zip(plan.ra_deg, plan.dec_deg))[:5])
+        more = " ..." if plan.n_pointings > 5 else ""
+        lines.append(f"Highest-probability fields (RA, Dec): {top}{more}")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            f"Selection order is most new probability first, not an observing order. "
+            f"Saved to `{out_dir}`. Proposed automatically; check it before sending anything to the "
+            "telescope."
+        )
+    )
     return blocks
 
 

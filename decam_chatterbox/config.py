@@ -21,6 +21,7 @@ __all__ = [
     "EnrichConfig",
     "PriorityConfig",
     "HeartbeatConfig",
+    "StrategyConfig",
     "PathsConfig",
     "LinksConfig",
     "load_config",
@@ -184,6 +185,43 @@ class HeartbeatConfig:
 
 
 @dataclass
+class StrategyConfig:
+    """Automatic DECam observing strategy for an event we trigger on.
+
+    Unlike everything else decam-chatterbox posts, a strategy is a proposal
+    for what to observe, so it runs only for an alert that clears `trigger`.
+    The plan is posted as a reply in the alert's own thread, and also saved
+    under ``paths.work_dir/strategy/{superevent_id}/{alert_type}/``.
+    ``decam-chatterbox strategy NOTICE`` runs it by hand for any notice,
+    regardless of `trigger` -- the "we decided to trigger on this" path.
+    """
+
+    enabled: bool = True
+    #: When to run automatically: ``high_priority`` (the alert met every
+    #: `PriorityConfig` threshold), ``always`` (every alert with a
+    #: localization) or ``never`` (only ever by hand, with the CLI).
+    trigger: str = "high_priority"
+    #: Also run for mock/MDC and test superevents (which are never high
+    #: priority), to exercise the pipeline end to end on the hourly mock.
+    include_mock: bool = False
+    #: Pointings are chosen until this much probability is covered.
+    credible_level: float = 0.9
+    #: Resolution gwemopt rasterizes the skymap to for the selection.
+    nside: int = 256
+    #: Use gwemopt's CCD-level DECam footprint (chip gaps) rather than a
+    #: 1.1 deg radius circle.
+    chip_gaps: bool = True
+    #: Never choose a field north of this declination (CTIO is at -30.2 deg;
+    #: +30 transits at airmass 2).
+    max_dec_deg: float = 30.0
+    #: Hard limit on the number of fields.
+    max_pointings: int = 500
+    #: In `serve`, run the strategy on a background thread so the next alert
+    #: is not held up behind it.
+    background: bool = True
+
+
+@dataclass
 class PathsConfig:
     """Filesystem locations for runtime state."""
 
@@ -218,6 +256,7 @@ class Config:
     enrich: EnrichConfig = field(default_factory=EnrichConfig)
     priority: PriorityConfig = field(default_factory=PriorityConfig)
     heartbeat: HeartbeatConfig = field(default_factory=HeartbeatConfig)
+    strategy: StrategyConfig = field(default_factory=StrategyConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
     links: LinksConfig = field(default_factory=LinksConfig)
 

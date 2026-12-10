@@ -9,6 +9,10 @@ Subcommands
     Handle one or more saved notice files. ``--dry-run`` renders everything
     and prints the message without posting; this is the main development
     loop.
+``strategy``
+    Compute (and post) the observing strategy for a saved notice, whatever
+    ``strategy.trigger`` says: the path for an event we decide by hand to
+    trigger on.
 ``test-post``
     Send a short message to confirm Slack credentials and channel access.
 ``doctor``
@@ -48,6 +52,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Render and print the message without posting to Slack",
     )
     p_replay.add_argument("--out-dir", help="Where to write the dark-hours plot")
+
+    p_strategy = sub.add_parser(
+        "strategy",
+        help="Compute and post the observing strategy for a saved notice (regardless of strategy.trigger)",
+    )
+    p_strategy.add_argument("path", help="Record file (.json or .avro)")
+    p_strategy.add_argument("--dry-run", action="store_true", help="Compute and save, but do not post")
+    p_strategy.add_argument("--channel", help="Channel of the alert post to reply to (with --thread-ts)")
+    p_strategy.add_argument("--thread-ts", help="Reply in this message's thread (the alert's own post)")
 
     sub.add_parser("test-post", help="Post a test message to confirm Slack access")
     p_ping = sub.add_parser(
@@ -135,6 +148,36 @@ def _cmd_replay(args: argparse.Namespace, config: Config) -> int:
             print("  (offline: payload written instead of posted)")
 
     return 1 if failures else 0
+
+
+def _cmd_strategy(args: argparse.Namespace, config: Config) -> int:
+    from .ingest.decode import decode_notice, load_record_file
+    from .slackbot.client import PostedMessage, SlackPoster
+    from .strategy.run import run_strategy
+
+    record = load_record_file(args.path)
+    skymap_dir = Path(config.paths.work_dir).expanduser() / "skymaps"
+    trigger = decode_notice(record, skymap_dir=skymap_dir)
+    if trigger.localization is None:
+        print(f"{trigger.superevent_id} ({trigger.alert_type}) has no usable localization.", file=sys.stderr)
+        return 1
+    poster = None if args.dry_run else SlackPoster(config)
+    thread = None
+    if args.thread_ts:
+        thread = PostedMessage(channel=args.channel or config.slack.channel, ts=args.thread_ts)
+    report = run_strategy(trigger, config, poster=poster, thread=thread)
+
+    print(f"Strategy for {trigger.superevent_id} ({trigger.alert_type}) in {report.elapsed_s:.1f} s")
+    if report.plan is not None:
+        print(
+            f"  {report.plan.n_pointings} pointings covering {report.plan.covered_prob:.1%} "
+            f"of the probability"
+        )
+    for path in report.files + report.plots:
+        print(f"  wrote: {path}")
+    for warning in report.warnings:
+        print(f"  warning: {warning}")
+    return 1 if report.plan is None else 0
 
 
 def _cmd_test_post(args: argparse.Namespace, config: Config) -> int:
@@ -246,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {
         "serve": _cmd_serve,
         "replay": _cmd_replay,
+        "strategy": _cmd_strategy,
         "test-post": _cmd_test_post,
         "test-ping": _cmd_test_ping,
         "doctor": _cmd_doctor,
