@@ -320,6 +320,18 @@ def _observability_blocks(
 # -------------------------------------------------------------------- public
 
 
+def _template_blocks(templates) -> list[dict[str, Any]]:
+    """Per-band share of the 50% and 90% probability on pre-event exposures."""
+    lines = [f"*DECam template coverage* (exposures from nights before {templates.cutoff_nite})"]
+    for band in templates.bands:
+        p50 = band.prob_covered.get(0.5, 0.0)
+        p90 = band.prob_covered.get(0.9, 0.0)
+        lines.append(
+            f"`{band.band}` {p50:.0%} of the 50% / {p90:.0%} of the 90% probability ({band.n_exposures} exp.)"
+        )
+    return [_section("\n".join(lines)), _context(f"From {templates.catalog}, counting DECam's CCD layout.")]
+
+
 def build_trigger_blocks(
     trigger: Trigger,
     events: NightEvents | None,
@@ -327,6 +339,7 @@ def build_trigger_blocks(
     dark_stats: dict[str, float] | None,
     config: Config,
     priority: PriorityAssessment | None = None,
+    templates=None,
 ) -> list[dict[str, Any]]:
     """Build the Block Kit payload for a notice.
 
@@ -347,6 +360,8 @@ def build_trigger_blocks(
         Output of `decam_chatterbox.priority.assess_priority`. Adds a
         high-priority badge to the header and a "why" line beneath it when
         given; omitted entirely when None.
+    templates : `decam_chatterbox.astro.templates.TemplateCoverage`, optional
+        Pre-event DECam template coverage, per band.
 
     Returns
     -------
@@ -366,6 +381,9 @@ def build_trigger_blocks(
     if events is not None and dark_hours is not None:
         blocks.append(_divider())
         blocks += _observability_blocks(trigger, events, dark_hours, dark_stats, config)
+    if templates is not None and templates.bands:
+        blocks.append(_divider())
+        blocks += _template_blocks(templates)
 
     footer = []
     if trigger.localization is not None:

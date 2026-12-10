@@ -161,4 +161,6 @@ def config(tmp_path):
     cfg.paths.work_dir = str(tmp_path / "work")
     # Tests must never reach the network.
     cfg.enrich.gracedb = False
+    # Nor read the real exposure list from the home directory.
+    cfg.templates.enabled = False
     return cfg

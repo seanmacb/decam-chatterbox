@@ -22,12 +22,14 @@ from astropy.time import Time
 
 from .astro.almanac import NightEvents, night_events
 from .astro.darkhours import DarkHoursMap, dark_hours_map
+from .astro.templates import TemplateCoverage, load_exposures, template_coverage
 from .config import Config
 from .heartbeat import Heartbeat, ServiceStatus, post_shutdown, post_startup
 from .ingest.decode import decode_notice
 from .ingest.enrich_gracedb import enrich_chirp_mass
 from .models import Trigger
 from .plots.darkhours import plot_dark_hours, region_hours_summary
+from .plots.templates import plot_template_coverage
 from .priority import PriorityAssessment, assess_priority
 from .slackbot.blocks import build_failure_blocks, build_trigger_blocks, plain_text_summary
 from .slackbot.client import PostedMessage, SlackPoster
@@ -46,6 +48,7 @@ class TriggerReport:
     dark_hours: DarkHoursMap | None
     dark_stats: dict[str, float] | None
     priority: PriorityAssessment
+    templates: TemplateCoverage | None
     blocks: list[dict[str, Any]]
     text: str
     plots: list[Path] = field(default_factory=list)
@@ -99,6 +102,7 @@ def process_notice(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     events: NightEvents | None = None
+    templates: TemplateCoverage | None = None
     dark_hours: DarkHoursMap | None = None
     dark_stats: dict[str, float] | None = None
     plots: list[Path] = []
@@ -147,7 +151,12 @@ def process_notice(
                 logger.error("Could not render the dark-hours plot: %s", exc)
                 warnings.append(f"dark-hours plot failed: {exc}")
 
-    blocks = build_trigger_blocks(trigger, events, dark_hours, dark_stats, config, priority=priority)
+    if not trigger.is_retraction and trigger.localization is not None and config.templates.enabled:
+        templates = _template_coverage(trigger, config, out_dir, plots, warnings)
+
+    blocks = build_trigger_blocks(
+        trigger, events, dark_hours, dark_stats, config, priority=priority, templates=templates
+    )
     text = plain_text_summary(trigger, priority)
 
     report = TriggerReport(
@@ -156,6 +165,7 @@ def process_notice(
         dark_hours=dark_hours,
         dark_stats=dark_stats,
         priority=priority,
+        templates=templates,
         blocks=blocks,
         text=text,
         plots=plots,
@@ -204,6 +214,46 @@ def process_notice(
         len(warnings),
     )
     return report
+
+
+def _template_coverage(trigger: Trigger, config: Config, out_dir: Path, plots: list, warnings: list):
+    """Template coverage and its plot; failures become warnings."""
+    cfg = config.templates
+    path = Path(cfg.catalog_path).expanduser()
+    if not path.is_file():
+        warnings.append(f"template coverage skipped: exposure list {path} not found")
+        return None
+    when = trigger.event_time or trigger.received_at or Time.now()
+    try:
+        coverage = template_coverage(
+            load_exposures(path),
+            trigger.localization.prob_map,
+            when,
+            bands=cfg.bands,
+            min_teff=cfg.min_teff,
+            catalog=path.name,
+        )
+    except Exception as exc:
+        logger.error("Template coverage failed: %s", exc, exc_info=True)
+        warnings.append(f"template coverage failed: {exc}")
+        return None
+    try:
+        plots.append(
+            plot_template_coverage(
+                trigger.localization,
+                coverage,
+                out_dir / f"{trigger.superevent_id}_templates.png",
+                title=(
+                    f"{trigger.superevent_id}: DECam template coverage, exposures from nights before "
+                    f"{coverage.cutoff_nite} ({coverage.catalog})"
+                ),
+                max_exposures_drawn=cfg.max_exposures_drawn,
+            )
+        )
+    except Exception as exc:
+        logger.error("Template coverage plot failed: %s", exc, exc_info=True)
+        warnings.append(f"template coverage plot failed: {exc}")
+    return coverage
 
 
 def post_failure(

@@ -39,6 +39,15 @@ the dark-hours plot):
   reported, because they can disagree: a region can be half accessible by area
   while almost none of its probability ever rises (a real, if unlucky,
   example is in `tests/data/samples` -- see below).
+- **Existing DECam template coverage**: one panel per band (g, r, i, z) with
+  the CCDs of every pre-event DECam exposure from an exposure list
+  (`templates.catalog_path`, DELVE DR3's by default) drawn over the 50% and
+  90% credible regions, and the share of each region's probability that
+  falls on a CCD listed per band. Coverage is computed with DECam's CCD
+  layout, so chip gaps and the two dead CCDs count as uncovered. "Before the
+  event" is by night: an exposure counts only if its `nite` is earlier than
+  the night of the event at CTIO, since the list has no exposure times. A
+  missing list skips this with a warning.
 - **A chirp-mass line**, best-effort from GraceDB: the one number in this
   message the notice schema has no field for.
 - **A high-priority triage badge**, when `PriorityConfig`'s thresholds on FAR,
@@ -297,8 +306,10 @@ decam_chatterbox/
   models.py       Trigger, Localization, Geometry, ExternalCoincidence, GwEnrichment
   ingest/         notice decoding (JSON + Avro), transports (SCIMMA, files, replay),
                   the optional GraceDB chirp-mass lookup
-  astro/          skymap credible regions, the CTIO almanac, accessible dark hours
-  plots/          dark-hours map with the localization contour drawn on it
+  astro/          skymap credible regions, the CTIO almanac, accessible dark hours,
+                  the DECam CCD layout, template coverage from an exposure list
+  plots/          dark-hours map with the localization contour drawn on it,
+                  template coverage per band
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
   heartbeat.py    the hourly "still running" post and the shutdown notice (serve only)
   slackbot/       Block Kit construction, delivery
