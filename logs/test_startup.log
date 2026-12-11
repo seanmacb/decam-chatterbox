@@ -1,0 +1,32 @@
+15:09:25 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+15:09:26 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+15:09:27 INFO    decam_chatterbox.ingest.source: Opening kafka://kafka.scimma.org/igwn.gwalert as group decam-chatterbox
+%3|1790600968.160|FAIL|rdkafka#consumer-1| [thrd:sasl_ssl://kafka.scimma.org:9092/bootstrap]: sasl_ssl://kafka.scimma.org:9092/bootstrap: SASL authentication error: Authentication failed during authentication due to invalid credentials with SASL mechanism SCRAM-SHA-512 (after 278ms in state AUTH_REQ)
+%3|1790600969.135|FAIL|rdkafka#consumer-1| [thrd:sasl_ssl://kafka.scimma.org:9092/bootstrap]: sasl_ssl://kafka.scimma.org:9092/bootstrap: SASL authentication error: Authentication failed during authentication due to invalid credentials with SASL mechanism SCRAM-SHA-512 (after 382ms in state AUTH_REQ, 1 identical error(s) suppressed)
+15:09:37 ERROR   decam_chatterbox.app: Failure while monitoring for alerts (scimma) (no event): KafkaError{code=_TRANSPORT,val=-195,str="Failed to get metadata: Local: Broker transport failure"}
+Traceback (most recent call last):
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/app.py", line 311, in run_service
+    for record, metadata in source:
+                            ^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/ingest/source.py", line 171, in __iter__
+    self._stream = self._open()
+                   ~~~~~~~~~~^^
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/ingest/source.py", line 168, in _open
+    return hop.io.Stream(auth=True).open(self.url, mode="r", group_id=self.group_id)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/io.py", line 155, in open
+    return Consumer(
+        group_id,
+    ...<6 lines>...
+        **kwargs,
+    )
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/io.py", line 464, in __init__
+    self._consumer.subscribe(topics)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/adc/consumer.py", line 63, in subscribe
+    topic_meta = self.describe_topic(topic, timeout)
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/adc/consumer.py", line 85, in describe_topic
+    cluster_meta = self._consumer.list_topics(timeout=timeout.total_seconds())
+cimpl.KafkaException: KafkaError{code=_TRANSPORT,val=-195,str="Failed to get metadata: Local: Broker transport failure"}
+15:09:37 INFO    decam_chatterbox.slackbot.client: Posted to C0BEH1V3B46 (ts=1790600977.536269)
+Monitoring stopped: KafkaException: KafkaError{code=_TRANSPORT,val=-195,str="Failed to get metadata: Local: Broker transport failure"}

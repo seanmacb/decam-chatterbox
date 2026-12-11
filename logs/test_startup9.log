@@ -1,0 +1,833 @@
+15:48:00 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+15:48:01 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+15:48:02 INFO    decam_chatterbox.ingest.source: Opening kafka://kafka.scimma.org/igwn.gwalert as group sean.macbride-1255763d-decam-chatterbox
+16:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260928o (PRELIMINARY): 772 deg^2 [not a real superevent]
+16:29:02 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 14:28:26.281 is after this night's -12 deg morning crossing; reporting the following night
+WARNING: AstropyDeprecationWarning: reproject.healpix.utils is a private module and will be removed in a future version.  Please use the public API from reproject.healpix instead. [ligo.skymap.plot.reproject_from_healpix_moc]
+16:29:04 WARNING astropy: AstropyDeprecationWarning: reproject.healpix.utils is a private module and will be removed in a future version.  Please use the public API from reproject.healpix instead.
+16:29:06 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928o/MS260928o_darkhours.png
+16:29:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790605746.970619)
+16:29:08 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928o_darkhours.png
+16:29:08 INFO    decam_chatterbox.app: MS260928o (PRELIMINARY) handled in 9.30 s (1 plot(s), 0 warning(s))
+16:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260928o (PRELIMINARY): 772 deg^2 [not a real superevent]
+16:33:32 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 14:28:26.281 is after this night's -12 deg morning crossing; reporting the following night
+16:33:36 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928o/MS260928o_darkhours.png
+16:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790606016.134389)
+16:33:36 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928o_darkhours.png
+16:33:36 INFO    decam_chatterbox.app: MS260928o (PRELIMINARY) handled in 4.77 s (1 plot(s), 0 warning(s))
+16:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260928o (RETRACTION): no localization [not a real superevent]
+16:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790606333.017379)
+16:38:53 INFO    decam_chatterbox.app: MS260928o (RETRACTION) handled in 0.24 s (0 plot(s), 0 warning(s))
+16:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+17:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260928p (PRELIMINARY): 122 deg^2 [not a real superevent]
+17:29:01 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 15:27:20.292 is after this night's -12 deg morning crossing; reporting the following night
+17:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928p/MS260928p_darkhours.png
+17:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790609345.103149)
+17:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928p_darkhours.png
+17:29:05 INFO    decam_chatterbox.app: MS260928p (PRELIMINARY) handled in 6.63 s (1 plot(s), 0 warning(s))
+17:33:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260928p (PRELIMINARY): 122 deg^2 [not a real superevent]
+17:33:37 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 15:27:20.292 is after this night's -12 deg morning crossing; reporting the following night
+17:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928p/MS260928p_darkhours.png
+17:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790609620.861399)
+17:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928p_darkhours.png
+17:33:41 INFO    decam_chatterbox.app: MS260928p (PRELIMINARY) handled in 6.78 s (1 plot(s), 0 warning(s))
+17:38:58 INFO    decam_chatterbox.ingest.decode: Decoded MS260928p (INITIAL): 122 deg^2 [not a real superevent]
+17:38:58 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 15:27:20.292 is after this night's -12 deg morning crossing; reporting the following night
+17:39:01 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928p/MS260928p_darkhours.png
+17:39:01 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790609941.571349)
+17:39:02 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928p_darkhours.png
+17:39:02 INFO    decam_chatterbox.app: MS260928p (INITIAL) handled in 6.59 s (1 plot(s), 0 warning(s))
+17:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+18:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260928q (PRELIMINARY): 1410 deg^2 [not a real superevent]
+18:28:59 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 16:20:03.490 is after this night's -12 deg morning crossing; reporting the following night
+18:29:02 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928q/MS260928q_darkhours.png
+18:29:02 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790612942.696679)
+18:29:03 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928q_darkhours.png
+18:29:03 INFO    decam_chatterbox.app: MS260928q (PRELIMINARY) handled in 4.94 s (1 plot(s), 0 warning(s))
+18:33:31 INFO    decam_chatterbox.ingest.decode: Decoded MS260928q (PRELIMINARY): 1410 deg^2 [not a real superevent]
+18:33:32 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 16:20:03.490 is after this night's -12 deg morning crossing; reporting the following night
+18:33:35 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928q/MS260928q_darkhours.png
+18:33:35 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790613215.530819)
+18:33:36 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928q_darkhours.png
+18:33:36 INFO    decam_chatterbox.app: MS260928q (PRELIMINARY) handled in 4.91 s (1 plot(s), 0 warning(s))
+18:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260928q (INITIAL): 1410 deg^2 [not a real superevent]
+18:38:54 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 16:20:03.490 is after this night's -12 deg morning crossing; reporting the following night
+18:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928q/MS260928q_darkhours.png
+18:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790613538.488329)
+18:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928q_darkhours.png
+18:38:59 INFO    decam_chatterbox.app: MS260928q (INITIAL) handled in 4.80 s (1 plot(s), 0 warning(s))
+18:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+19:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260928r (PRELIMINARY): 337 deg^2 [not a real superevent]
+19:28:59 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 17:21:03.942 is after this night's -12 deg morning crossing; reporting the following night
+19:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928r/MS260928r_darkhours.png
+19:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790616543.373349)
+19:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928r_darkhours.png
+19:29:04 INFO    decam_chatterbox.app: MS260928r (PRELIMINARY) handled in 4.91 s (1 plot(s), 0 warning(s))
+19:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260928r (PRELIMINARY): 337 deg^2 [not a real superevent]
+19:33:32 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 17:21:03.942 is after this night's -12 deg morning crossing; reporting the following night
+19:33:36 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928r/MS260928r_darkhours.png
+19:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790616816.595109)
+19:33:37 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928r_darkhours.png
+19:33:37 INFO    decam_chatterbox.app: MS260928r (PRELIMINARY) handled in 5.10 s (1 plot(s), 0 warning(s))
+19:38:53 INFO    decam_chatterbox.ingest.decode: Decoded MS260928r (INITIAL): 337 deg^2 [not a real superevent]
+19:38:53 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 17:21:03.942 is after this night's -12 deg morning crossing; reporting the following night
+19:38:57 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928r/MS260928r_darkhours.png
+19:38:57 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790617137.366289)
+19:38:58 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928r_darkhours.png
+19:38:58 INFO    decam_chatterbox.app: MS260928r (INITIAL) handled in 4.61 s (1 plot(s), 0 warning(s))
+19:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+20:29:03 INFO    decam_chatterbox.ingest.decode: Decoded MS260928s (PRELIMINARY): 151 deg^2 [not a real superevent]
+20:29:03 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 18:27:56.996 is after this night's -12 deg morning crossing; reporting the following night
+20:29:06 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928s/MS260928s_darkhours.png
+20:29:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790620147.061229)
+20:29:08 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928s_darkhours.png
+20:29:08 INFO    decam_chatterbox.app: MS260928s (PRELIMINARY) handled in 6.73 s (1 plot(s), 0 warning(s))
+20:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260928s (PRELIMINARY): 151 deg^2 [not a real superevent]
+20:33:36 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 18:27:56.996 is after this night's -12 deg morning crossing; reporting the following night
+20:33:39 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928s/MS260928s_darkhours.png
+20:33:39 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790620419.792659)
+20:33:40 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928s_darkhours.png
+20:33:40 INFO    decam_chatterbox.app: MS260928s (PRELIMINARY) handled in 6.62 s (1 plot(s), 0 warning(s))
+20:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260928s (INITIAL): 151 deg^2 [not a real superevent]
+20:38:55 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 18:27:56.996 is after this night's -12 deg morning crossing; reporting the following night
+20:38:59 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928s/MS260928s_darkhours.png
+20:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790620739.556289)
+20:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928s_darkhours.png
+20:39:00 INFO    decam_chatterbox.app: MS260928s (INITIAL) handled in 6.83 s (1 plot(s), 0 warning(s))
+20:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+21:29:03 INFO    decam_chatterbox.ingest.decode: Decoded MS260928t (PRELIMINARY): 842 deg^2 [not a real superevent]
+21:29:03 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 19:18:06.878 is after this night's -12 deg morning crossing; reporting the following night
+21:29:06 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928t/MS260928t_darkhours.png
+21:29:06 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790623746.735659)
+21:29:07 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928t_darkhours.png
+21:29:07 INFO    decam_chatterbox.app: MS260928t (PRELIMINARY) handled in 4.77 s (1 plot(s), 0 warning(s))
+21:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260928t (PRELIMINARY): 842 deg^2 [not a real superevent]
+21:33:33 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 19:18:06.878 is after this night's -12 deg morning crossing; reporting the following night
+21:33:36 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928t/MS260928t_darkhours.png
+21:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790624016.634939)
+21:33:37 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928t_darkhours.png
+21:33:37 INFO    decam_chatterbox.app: MS260928t (PRELIMINARY) handled in 5.22 s (1 plot(s), 0 warning(s))
+21:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260928t (RETRACTION): no localization [not a real superevent]
+21:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790624332.878819)
+21:38:52 INFO    decam_chatterbox.app: MS260928t (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+21:48:02 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+22:29:05 INFO    decam_chatterbox.ingest.decode: Decoded MS260928u (PRELIMINARY): 109 deg^2 [not a real superevent]
+22:29:05 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 20:21:34.006 is after this night's -12 deg morning crossing; reporting the following night
+22:29:08 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928u/MS260928u_darkhours.png
+22:29:09 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790627349.045479)
+22:29:09 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928u_darkhours.png
+22:29:09 INFO    decam_chatterbox.app: MS260928u (PRELIMINARY) handled in 6.82 s (1 plot(s), 0 warning(s))
+22:33:42 INFO    decam_chatterbox.ingest.decode: Decoded MS260928u (PRELIMINARY): 109 deg^2 [not a real superevent]
+22:33:42 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 20:21:34.006 is after this night's -12 deg morning crossing; reporting the following night
+22:33:45 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928u/MS260928u_darkhours.png
+22:33:45 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790627625.744569)
+22:33:46 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928u_darkhours.png
+22:33:46 INFO    decam_chatterbox.app: MS260928u (PRELIMINARY) handled in 6.64 s (1 plot(s), 0 warning(s))
+22:39:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260928u (INITIAL): 109 deg^2 [not a real superevent]
+22:39:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 20:21:34.006 is after this night's -12 deg morning crossing; reporting the following night
+22:39:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928u/MS260928u_darkhours.png
+22:39:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790627944.576429)
+22:39:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928u_darkhours.png
+22:39:05 INFO    decam_chatterbox.app: MS260928u (INITIAL) handled in 7.25 s (1 plot(s), 0 warning(s))
+22:48:03 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+23:29:04 INFO    decam_chatterbox.ingest.decode: Decoded MS260928v (PRELIMINARY): 5430 deg^2 [not a real superevent]
+23:29:05 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 21:27:42.493 is after this night's -12 deg morning crossing; reporting the following night
+23:29:08 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928v/MS260928v_darkhours.png
+23:29:08 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790630948.681079)
+23:29:09 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928v_darkhours.png
+23:29:09 INFO    decam_chatterbox.app: MS260928v (PRELIMINARY) handled in 5.53 s (1 plot(s), 0 warning(s))
+23:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260928v (PRELIMINARY): 5430 deg^2 [not a real superevent]
+23:33:38 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 21:27:42.493 is after this night's -12 deg morning crossing; reporting the following night
+23:33:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928v/MS260928v_darkhours.png
+23:33:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790631222.120589)
+23:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928v_darkhours.png
+23:33:43 INFO    decam_chatterbox.app: MS260928v (PRELIMINARY) handled in 5.34 s (1 plot(s), 0 warning(s))
+23:38:53 INFO    decam_chatterbox.ingest.decode: Decoded MS260928v (RETRACTION): no localization [not a real superevent]
+23:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790631533.232609)
+23:38:53 INFO    decam_chatterbox.app: MS260928v (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+23:48:03 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+00:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260928w (PRELIMINARY): 915 deg^2 [not a real superevent]
+00:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 22:28:11.330 is after this night's -12 deg morning crossing; reporting the following night
+00:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928w/MS260928w_darkhours.png
+00:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790634543.750839)
+00:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928w_darkhours.png
+00:29:04 INFO    decam_chatterbox.app: MS260928w (PRELIMINARY) handled in 5.42 s (1 plot(s), 0 warning(s))
+00:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260928w (PRELIMINARY): 915 deg^2 [not a real superevent]
+00:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-28 22:28:11.330 is after this night's -12 deg morning crossing; reporting the following night
+00:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928w/MS260928w_darkhours.png
+00:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790634817.984389)
+00:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928w_darkhours.png
+00:33:38 INFO    decam_chatterbox.app: MS260928w (PRELIMINARY) handled in 4.95 s (1 plot(s), 0 warning(s))
+00:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260928w (RETRACTION): no localization [not a real superevent]
+00:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790635133.121969)
+00:38:53 INFO    decam_chatterbox.app: MS260928w (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+00:48:03 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+01:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260928x (PRELIMINARY): 737 deg^2 [not a real superevent]
+01:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928x/MS260928x_darkhours.png
+01:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790638144.458769)
+01:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928x_darkhours.png
+01:29:06 INFO    decam_chatterbox.app: MS260928x (PRELIMINARY) handled in 5.70 s (1 plot(s), 0 warning(s))
+01:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260928x (PRELIMINARY): 737 deg^2 [not a real superevent]
+01:33:39 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928x/MS260928x_darkhours.png
+01:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790638420.182599)
+01:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928x_darkhours.png
+01:33:41 INFO    decam_chatterbox.app: MS260928x (PRELIMINARY) handled in 5.04 s (1 plot(s), 0 warning(s))
+01:38:56 INFO    decam_chatterbox.ingest.decode: Decoded MS260928x (INITIAL): 737 deg^2 [not a real superevent]
+01:39:00 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260928x/MS260928x_darkhours.png
+01:39:00 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790638740.174039)
+01:39:01 INFO    decam_chatterbox.slackbot.client: Uploaded MS260928x_darkhours.png
+01:39:01 INFO    decam_chatterbox.app: MS260928x (INITIAL) handled in 5.12 s (1 plot(s), 0 warning(s))
+01:48:03 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+02:29:03 INFO    decam_chatterbox.ingest.decode: Decoded MS260929a (PRELIMINARY): 23 deg^2 [not a real superevent]
+02:29:07 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929a/MS260929a_darkhours.png
+02:29:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790641747.444419)
+02:29:08 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929a_darkhours.png
+02:29:08 INFO    decam_chatterbox.app: MS260929a (PRELIMINARY) handled in 7.11 s (1 plot(s), 0 warning(s))
+02:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260929a (PRELIMINARY): 23 deg^2 [not a real superevent]
+02:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929a/MS260929a_darkhours.png
+02:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790642020.584749)
+02:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929a_darkhours.png
+02:33:41 INFO    decam_chatterbox.app: MS260929a (PRELIMINARY) handled in 6.96 s (1 plot(s), 0 warning(s))
+02:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929a (RETRACTION): no localization [not a real superevent]
+02:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790642332.818029)
+02:38:52 INFO    decam_chatterbox.app: MS260929a (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+02:48:04 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+03:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260929b (PRELIMINARY): 569 deg^2 [not a real superevent]
+03:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929b/MS260929b_darkhours.png
+03:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790645343.206919)
+03:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929b_darkhours.png
+03:29:04 INFO    decam_chatterbox.app: MS260929b (PRELIMINARY) handled in 5.21 s (1 plot(s), 0 warning(s))
+03:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260929b (PRELIMINARY): 569 deg^2 [not a real superevent]
+03:33:42 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929b/MS260929b_darkhours.png
+03:33:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790645622.382139)
+03:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929b_darkhours.png
+03:33:43 INFO    decam_chatterbox.app: MS260929b (PRELIMINARY) handled in 5.44 s (1 plot(s), 0 warning(s))
+03:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929b (RETRACTION): no localization [not a real superevent]
+03:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790645932.979169)
+03:38:53 INFO    decam_chatterbox.app: MS260929b (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+03:48:04 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+04:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929c (PRELIMINARY): 822 deg^2 [not a real superevent]
+04:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929c/MS260929c_darkhours.png
+04:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790648944.469529)
+04:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929c_darkhours.png
+04:29:05 INFO    decam_chatterbox.app: MS260929c (PRELIMINARY) handled in 5.44 s (1 plot(s), 0 warning(s))
+04:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260929c (PRELIMINARY): 822 deg^2 [not a real superevent]
+04:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929c/MS260929c_darkhours.png
+04:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790649217.942389)
+04:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929c_darkhours.png
+04:33:39 INFO    decam_chatterbox.app: MS260929c (PRELIMINARY) handled in 5.92 s (1 plot(s), 0 warning(s))
+04:38:56 INFO    decam_chatterbox.ingest.decode: Decoded MS260929c (INITIAL): 822 deg^2 [not a real superevent]
+04:38:59 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929c/MS260929c_darkhours.png
+04:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790649539.653759)
+04:39:01 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929c_darkhours.png
+04:39:01 INFO    decam_chatterbox.app: MS260929c (INITIAL) handled in 5.47 s (1 plot(s), 0 warning(s))
+04:48:04 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+05:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260929d (PRELIMINARY): 768 deg^2 [not a real superevent]
+05:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929d/MS260929d_darkhours.png
+05:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790652545.397469)
+05:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929d_darkhours.png
+05:29:06 INFO    decam_chatterbox.app: MS260929d (PRELIMINARY) handled in 5.27 s (1 plot(s), 0 warning(s))
+05:33:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260929d (PRELIMINARY): 768 deg^2 [not a real superevent]
+05:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929d/MS260929d_darkhours.png
+05:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790652820.698809)
+05:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929d_darkhours.png
+05:33:41 INFO    decam_chatterbox.app: MS260929d (PRELIMINARY) handled in 5.28 s (1 plot(s), 0 warning(s))
+05:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260929d (INITIAL): 768 deg^2 [not a real superevent]
+05:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929d/MS260929d_darkhours.png
+05:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790653139.122539)
+05:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929d_darkhours.png
+05:39:00 INFO    decam_chatterbox.app: MS260929d (INITIAL) handled in 5.37 s (1 plot(s), 0 warning(s))
+05:48:04 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+06:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260929e (PRELIMINARY): 1043 deg^2 [not a real superevent]
+06:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929e/MS260929e_darkhours.png
+06:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790656143.663779)
+06:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929e_darkhours.png
+06:29:04 INFO    decam_chatterbox.app: MS260929e (PRELIMINARY) handled in 5.13 s (1 plot(s), 0 warning(s))
+06:33:33 INFO    decam_chatterbox.ingest.decode: Decoded MS260929e (PRELIMINARY): 1043 deg^2 [not a real superevent]
+06:33:36 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929e/MS260929e_darkhours.png
+06:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790656416.841009)
+06:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929e_darkhours.png
+06:33:38 INFO    decam_chatterbox.app: MS260929e (PRELIMINARY) handled in 5.39 s (1 plot(s), 0 warning(s))
+06:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929e (RETRACTION): no localization [not a real superevent]
+06:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790656732.249289)
+06:38:52 INFO    decam_chatterbox.app: MS260929e (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+06:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+07:29:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260929f (PRELIMINARY): 1945 deg^2 [not a real superevent]
+07:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929f/MS260929f_darkhours.png
+07:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790659745.598269)
+07:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929f_darkhours.png
+07:29:06 INFO    decam_chatterbox.app: MS260929f (PRELIMINARY) handled in 4.86 s (1 plot(s), 0 warning(s))
+07:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260929f (PRELIMINARY): 1945 deg^2 [not a real superevent]
+07:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929f/MS260929f_darkhours.png
+07:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790660020.504789)
+07:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929f_darkhours.png
+07:33:41 INFO    decam_chatterbox.app: MS260929f (PRELIMINARY) handled in 4.95 s (1 plot(s), 0 warning(s))
+07:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260929f (INITIAL): 1945 deg^2 [not a real superevent]
+07:38:59 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929f/MS260929f_darkhours.png
+07:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790660339.448789)
+07:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929f_darkhours.png
+07:39:00 INFO    decam_chatterbox.app: MS260929f (INITIAL) handled in 5.02 s (1 plot(s), 0 warning(s))
+07:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+08:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929g (PRELIMINARY): 868 deg^2 [not a real superevent]
+08:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929g/MS260929g_darkhours.png
+08:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790663343.567069)
+08:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929g_darkhours.png
+08:29:04 INFO    decam_chatterbox.app: MS260929g (PRELIMINARY) handled in 4.76 s (1 plot(s), 0 warning(s))
+08:33:33 INFO    decam_chatterbox.ingest.decode: Decoded MS260929g (PRELIMINARY): 868 deg^2 [not a real superevent]
+08:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929g/MS260929g_darkhours.png
+08:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790663617.343289)
+08:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929g_darkhours.png
+08:33:38 INFO    decam_chatterbox.app: MS260929g (PRELIMINARY) handled in 4.65 s (1 plot(s), 0 warning(s))
+08:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260929g (INITIAL): 868 deg^2 [not a real superevent]
+08:38:57 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929g/MS260929g_darkhours.png
+08:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790663937.963309)
+08:38:58 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929g_darkhours.png
+08:38:58 INFO    decam_chatterbox.app: MS260929g (INITIAL) handled in 4.78 s (1 plot(s), 0 warning(s))
+08:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+09:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260929h (PRELIMINARY): 565 deg^2 [not a real superevent]
+09:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929h/MS260929h_darkhours.png
+09:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790666943.135819)
+09:29:03 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929h_darkhours.png
+09:29:03 INFO    decam_chatterbox.app: MS260929h (PRELIMINARY) handled in 4.84 s (1 plot(s), 0 warning(s))
+09:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260929h (PRELIMINARY): 565 deg^2 [not a real superevent]
+09:33:35 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929h/MS260929h_darkhours.png
+09:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790667215.992279)
+09:33:36 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929h_darkhours.png
+09:33:36 INFO    decam_chatterbox.app: MS260929h (PRELIMINARY) handled in 4.89 s (1 plot(s), 0 warning(s))
+09:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929h (RETRACTION): no localization [not a real superevent]
+09:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790667532.910319)
+09:38:52 INFO    decam_chatterbox.app: MS260929h (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+09:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+10:29:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260929i (PRELIMINARY): 43 deg^2 [not a real superevent]
+10:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929i/MS260929i_darkhours.png
+10:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790670545.636669)
+10:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929i_darkhours.png
+10:29:06 INFO    decam_chatterbox.app: MS260929i (PRELIMINARY) handled in 5.15 s (1 plot(s), 0 warning(s))
+10:33:35 INFO    decam_chatterbox.ingest.decode: Decoded MS260929i (PRELIMINARY): 43 deg^2 [not a real superevent]
+10:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929i/MS260929i_darkhours.png
+10:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790670818.802299)
+10:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929i_darkhours.png
+10:33:39 INFO    decam_chatterbox.app: MS260929i (PRELIMINARY) handled in 5.41 s (1 plot(s), 0 warning(s))
+10:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260929i (INITIAL): 43 deg^2 [not a real superevent]
+10:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929i/MS260929i_darkhours.png
+10:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790671138.317889)
+10:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929i_darkhours.png
+10:38:59 INFO    decam_chatterbox.app: MS260929i (INITIAL) handled in 5.44 s (1 plot(s), 0 warning(s))
+10:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+11:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929j (PRELIMINARY): 1178 deg^2 [not a real superevent]
+11:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929j/MS260929j_darkhours.png
+11:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790674144.538619)
+11:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929j_darkhours.png
+11:29:05 INFO    decam_chatterbox.app: MS260929j (PRELIMINARY) handled in 4.97 s (1 plot(s), 0 warning(s))
+11:33:39 INFO    decam_chatterbox.ingest.decode: Decoded MS260929j (PRELIMINARY): 1178 deg^2 [not a real superevent]
+11:33:43 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929j/MS260929j_darkhours.png
+11:33:43 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790674423.421339)
+11:33:44 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929j_darkhours.png
+11:33:44 INFO    decam_chatterbox.app: MS260929j (PRELIMINARY) handled in 4.70 s (1 plot(s), 0 warning(s))
+11:38:56 INFO    decam_chatterbox.ingest.decode: Decoded MS260929j (INITIAL): 1178 deg^2 [not a real superevent]
+11:39:00 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929j/MS260929j_darkhours.png
+11:39:00 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790674740.165829)
+11:39:01 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929j_darkhours.png
+11:39:01 INFO    decam_chatterbox.app: MS260929j (INITIAL) handled in 4.91 s (1 plot(s), 0 warning(s))
+11:48:05 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+12:28:58 INFO    decam_chatterbox.ingest.decode: Decoded MS260929k (PRELIMINARY): 1486 deg^2 [not a real superevent]
+12:28:58 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 10:21:55.036 is after this night's -12 deg morning crossing; reporting the following night
+12:29:02 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929k/MS260929k_darkhours.png
+12:29:02 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790677742.277369)
+12:29:03 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929k_darkhours.png
+12:29:03 INFO    decam_chatterbox.app: MS260929k (PRELIMINARY) handled in 4.82 s (1 plot(s), 0 warning(s))
+12:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260929k (PRELIMINARY): 1486 deg^2 [not a real superevent]
+12:33:32 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 10:21:55.036 is after this night's -12 deg morning crossing; reporting the following night
+12:33:35 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929k/MS260929k_darkhours.png
+12:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790678016.070129)
+12:33:36 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929k_darkhours.png
+12:33:36 INFO    decam_chatterbox.app: MS260929k (PRELIMINARY) handled in 4.83 s (1 plot(s), 0 warning(s))
+12:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260929k (INITIAL): 1486 deg^2 [not a real superevent]
+12:38:54 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 10:21:55.036 is after this night's -12 deg morning crossing; reporting the following night
+12:38:57 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929k/MS260929k_darkhours.png
+12:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790678337.992329)
+12:38:58 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929k_darkhours.png
+12:38:58 INFO    decam_chatterbox.app: MS260929k (INITIAL) handled in 4.78 s (1 plot(s), 0 warning(s))
+12:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+13:28:59 INFO    decam_chatterbox.ingest.decode: Decoded MS260929l (PRELIMINARY): 406 deg^2 [not a real superevent]
+13:28:59 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 11:26:25.632 is after this night's -12 deg morning crossing; reporting the following night
+13:29:02 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929l/MS260929l_darkhours.png
+13:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790681343.040969)
+13:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929l_darkhours.png
+13:29:04 INFO    decam_chatterbox.app: MS260929l (PRELIMINARY) handled in 5.10 s (1 plot(s), 0 warning(s))
+13:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260929l (PRELIMINARY): 406 deg^2 [not a real superevent]
+13:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 11:26:25.632 is after this night's -12 deg morning crossing; reporting the following night
+13:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929l/MS260929l_darkhours.png
+13:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790681618.117489)
+13:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929l_darkhours.png
+13:33:38 INFO    decam_chatterbox.app: MS260929l (PRELIMINARY) handled in 4.74 s (1 plot(s), 0 warning(s))
+13:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929l (RETRACTION): no localization [not a real superevent]
+13:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790681932.932659)
+13:38:53 INFO    decam_chatterbox.app: MS260929l (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+13:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+14:29:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260929m (PRELIMINARY): 101 deg^2 [not a real superevent]
+14:29:02 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 12:16:48.182 is after this night's -12 deg morning crossing; reporting the following night
+14:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929m/MS260929m_darkhours.png
+14:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790684945.681339)
+14:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929m_darkhours.png
+14:29:06 INFO    decam_chatterbox.app: MS260929m (PRELIMINARY) handled in 5.37 s (1 plot(s), 0 warning(s))
+14:33:35 INFO    decam_chatterbox.ingest.decode: Decoded MS260929m (PRELIMINARY): 101 deg^2 [not a real superevent]
+14:33:35 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 12:16:48.182 is after this night's -12 deg morning crossing; reporting the following night
+14:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929m/MS260929m_darkhours.png
+14:33:39 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790685219.050029)
+14:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929m_darkhours.png
+14:33:39 INFO    decam_chatterbox.app: MS260929m (PRELIMINARY) handled in 5.28 s (1 plot(s), 0 warning(s))
+14:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929m (RETRACTION): no localization [not a real superevent]
+14:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790685532.999579)
+14:38:53 INFO    decam_chatterbox.app: MS260929m (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+14:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+15:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929n (PRELIMINARY): 1218 deg^2 [not a real superevent]
+15:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 13:28:01.235 is after this night's -12 deg morning crossing; reporting the following night
+15:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929n/MS260929n_darkhours.png
+15:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790688544.299899)
+15:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929n_darkhours.png
+15:29:04 INFO    decam_chatterbox.app: MS260929n (PRELIMINARY) handled in 4.72 s (1 plot(s), 0 warning(s))
+15:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260929n (PRELIMINARY): 1218 deg^2 [not a real superevent]
+15:33:36 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 13:28:01.235 is after this night's -12 deg morning crossing; reporting the following night
+15:33:39 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929n/MS260929n_darkhours.png
+15:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790688820.051729)
+15:33:40 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929n_darkhours.png
+15:33:40 INFO    decam_chatterbox.app: MS260929n (PRELIMINARY) handled in 4.75 s (1 plot(s), 0 warning(s))
+15:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929n (RETRACTION): no localization [not a real superevent]
+15:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790689132.891619)
+15:38:52 INFO    decam_chatterbox.app: MS260929n (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+15:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+16:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929o (PRELIMINARY): 962 deg^2 [not a real superevent]
+16:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 14:27:03.427 is after this night's -12 deg morning crossing; reporting the following night
+16:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929o/MS260929o_darkhours.png
+16:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790692144.484529)
+16:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929o_darkhours.png
+16:29:05 INFO    decam_chatterbox.app: MS260929o (PRELIMINARY) handled in 5.18 s (1 plot(s), 0 warning(s))
+16:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260929o (PRELIMINARY): 962 deg^2 [not a real superevent]
+16:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 14:27:03.427 is after this night's -12 deg morning crossing; reporting the following night
+16:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929o/MS260929o_darkhours.png
+16:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790692418.353189)
+16:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929o_darkhours.png
+16:33:39 INFO    decam_chatterbox.app: MS260929o (PRELIMINARY) handled in 5.21 s (1 plot(s), 0 warning(s))
+16:38:56 INFO    decam_chatterbox.ingest.decode: Decoded MS260929o (INITIAL): 962 deg^2 [not a real superevent]
+16:38:56 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 14:27:03.427 is after this night's -12 deg morning crossing; reporting the following night
+16:38:59 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929o/MS260929o_darkhours.png
+16:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790692739.478139)
+16:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929o_darkhours.png
+16:39:00 INFO    decam_chatterbox.app: MS260929o (INITIAL) handled in 4.62 s (1 plot(s), 0 warning(s))
+16:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+17:29:08 INFO    decam_chatterbox.ingest.decode: Decoded MS260929p (PRELIMINARY): 123 deg^2 [not a real superevent]
+17:29:08 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 15:23:24.383 is after this night's -12 deg morning crossing; reporting the following night
+17:29:11 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929p/MS260929p_darkhours.png
+17:29:12 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790695752.024319)
+17:29:13 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929p_darkhours.png
+17:29:13 INFO    decam_chatterbox.app: MS260929p (PRELIMINARY) handled in 6.66 s (1 plot(s), 0 warning(s))
+17:33:45 INFO    decam_chatterbox.ingest.decode: Decoded MS260929p (PRELIMINARY): 123 deg^2 [not a real superevent]
+17:33:45 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 15:23:24.383 is after this night's -12 deg morning crossing; reporting the following night
+17:33:48 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929p/MS260929p_darkhours.png
+17:33:48 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790696028.714089)
+17:33:49 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929p_darkhours.png
+17:33:49 INFO    decam_chatterbox.app: MS260929p (PRELIMINARY) handled in 6.38 s (1 plot(s), 0 warning(s))
+17:48:06 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+18:29:05 INFO    decam_chatterbox.ingest.decode: Decoded MS260929q (PRELIMINARY): 1410 deg^2 [not a real superevent]
+18:29:05 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 16:16:07.580 is after this night's -12 deg morning crossing; reporting the following night
+18:29:08 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929q/MS260929q_darkhours.png
+18:29:08 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790699348.595549)
+18:29:09 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929q_darkhours.png
+18:29:09 INFO    decam_chatterbox.app: MS260929q (PRELIMINARY) handled in 5.05 s (1 plot(s), 0 warning(s))
+18:29:19 INFO    decam_chatterbox.ingest.decode: Decoded MS260929p (RETRACTION): no localization [not a real superevent]
+18:29:19 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790699359.871389)
+18:29:19 INFO    decam_chatterbox.app: MS260929p (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+18:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260929q (PRELIMINARY): 1410 deg^2 [not a real superevent]
+18:33:38 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 16:16:07.580 is after this night's -12 deg morning crossing; reporting the following night
+18:33:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929q/MS260929q_darkhours.png
+18:33:41 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790699621.899849)
+18:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929q_darkhours.png
+18:33:43 INFO    decam_chatterbox.app: MS260929q (PRELIMINARY) handled in 5.04 s (1 plot(s), 0 warning(s))
+18:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260929q (INITIAL): 1410 deg^2 [not a real superevent]
+18:38:54 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 16:16:07.580 is after this night's -12 deg morning crossing; reporting the following night
+18:38:57 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929q/MS260929q_darkhours.png
+18:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790699938.020459)
+18:38:58 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929q_darkhours.png
+18:38:58 INFO    decam_chatterbox.app: MS260929q (INITIAL) handled in 4.83 s (1 plot(s), 0 warning(s))
+18:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+19:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929r (PRELIMINARY): 1262 deg^2 [not a real superevent]
+19:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 17:25:47.254 is after this night's -12 deg morning crossing; reporting the following night
+19:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929r/MS260929r_darkhours.png
+19:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790702943.942239)
+19:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929r_darkhours.png
+19:29:04 INFO    decam_chatterbox.app: MS260929r (PRELIMINARY) handled in 4.79 s (1 plot(s), 0 warning(s))
+19:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260929r (PRELIMINARY): 1262 deg^2 [not a real superevent]
+19:33:36 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 17:25:47.254 is after this night's -12 deg morning crossing; reporting the following night
+19:33:39 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929r/MS260929r_darkhours.png
+19:33:39 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790703219.752609)
+19:33:40 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929r_darkhours.png
+19:33:40 INFO    decam_chatterbox.app: MS260929r (PRELIMINARY) handled in 4.79 s (1 plot(s), 0 warning(s))
+19:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929r (RETRACTION): no localization [not a real superevent]
+19:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790703532.785649)
+19:38:52 INFO    decam_chatterbox.app: MS260929r (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+19:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+20:29:06 INFO    decam_chatterbox.ingest.decode: Decoded MS260929s (PRELIMINARY): 151 deg^2 [not a real superevent]
+20:29:06 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 18:24:01.086 is after this night's -12 deg morning crossing; reporting the following night
+20:29:09 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929s/MS260929s_darkhours.png
+20:29:09 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790706549.791929)
+20:29:10 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929s_darkhours.png
+20:29:10 INFO    decam_chatterbox.app: MS260929s (PRELIMINARY) handled in 6.47 s (1 plot(s), 0 warning(s))
+20:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260929s (PRELIMINARY): 151 deg^2 [not a real superevent]
+20:33:38 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 18:24:01.086 is after this night's -12 deg morning crossing; reporting the following night
+20:33:42 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929s/MS260929s_darkhours.png
+20:33:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790706822.262239)
+20:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929s_darkhours.png
+20:33:43 INFO    decam_chatterbox.app: MS260929s (PRELIMINARY) handled in 6.91 s (1 plot(s), 0 warning(s))
+20:38:53 INFO    decam_chatterbox.ingest.decode: Decoded MS260929s (RETRACTION): no localization [not a real superevent]
+20:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790707133.588599)
+20:38:53 INFO    decam_chatterbox.app: MS260929s (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+20:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+21:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929t (PRELIMINARY): 842 deg^2 [not a real superevent]
+21:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 19:14:10.968 is after this night's -12 deg morning crossing; reporting the following night
+21:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929t/MS260929t_darkhours.png
+21:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790710143.710289)
+21:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929t_darkhours.png
+21:29:04 INFO    decam_chatterbox.app: MS260929t (PRELIMINARY) handled in 4.78 s (1 plot(s), 0 warning(s))
+21:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260929t (PRELIMINARY): 842 deg^2 [not a real superevent]
+21:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 19:14:10.968 is after this night's -12 deg morning crossing; reporting the following night
+21:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929t/MS260929t_darkhours.png
+21:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790710417.639029)
+21:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929t_darkhours.png
+21:33:38 INFO    decam_chatterbox.app: MS260929t (PRELIMINARY) handled in 4.78 s (1 plot(s), 0 warning(s))
+21:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929t (RETRACTION): no localization [not a real superevent]
+21:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790710732.585239)
+21:38:52 INFO    decam_chatterbox.app: MS260929t (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+21:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+22:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929u (PRELIMINARY): 674 deg^2 [not a real superevent]
+22:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 20:28:48.156 is after this night's -12 deg morning crossing; reporting the following night
+22:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929u/MS260929u_darkhours.png
+22:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790713743.834979)
+22:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929u_darkhours.png
+22:29:04 INFO    decam_chatterbox.app: MS260929u (PRELIMINARY) handled in 4.71 s (1 plot(s), 0 warning(s))
+22:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260929u (PRELIMINARY): 674 deg^2 [not a real superevent]
+22:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 20:28:48.156 is after this night's -12 deg morning crossing; reporting the following night
+22:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929u/MS260929u_darkhours.png
+22:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790714017.529889)
+22:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929u_darkhours.png
+22:33:39 INFO    decam_chatterbox.app: MS260929u (PRELIMINARY) handled in 6.01 s (1 plot(s), 0 warning(s))
+22:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260929u (INITIAL): 674 deg^2 [not a real superevent]
+22:38:55 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 20:28:48.156 is after this night's -12 deg morning crossing; reporting the following night
+22:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929u/MS260929u_darkhours.png
+22:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790714338.578299)
+22:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929u_darkhours.png
+22:38:59 INFO    decam_chatterbox.app: MS260929u (INITIAL) handled in 4.96 s (1 plot(s), 0 warning(s))
+22:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+23:29:04 INFO    decam_chatterbox.ingest.decode: Decoded MS260929v (PRELIMINARY): 5433 deg^2 [not a real superevent]
+23:29:04 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 21:23:46.584 is after this night's -12 deg morning crossing; reporting the following night
+23:29:07 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929v/MS260929v_darkhours.png
+23:29:08 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790717348.020429)
+23:29:08 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929v_darkhours.png
+23:29:08 INFO    decam_chatterbox.app: MS260929v (PRELIMINARY) handled in 5.14 s (1 plot(s), 0 warning(s))
+23:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260929v (PRELIMINARY): 5433 deg^2 [not a real superevent]
+23:33:38 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 21:23:46.584 is after this night's -12 deg morning crossing; reporting the following night
+23:33:42 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929v/MS260929v_darkhours.png
+23:33:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790717622.184209)
+23:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929v_darkhours.png
+23:33:43 INFO    decam_chatterbox.app: MS260929v (PRELIMINARY) handled in 5.35 s (1 plot(s), 0 warning(s))
+23:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929v (RETRACTION): no localization [not a real superevent]
+23:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790717932.519299)
+23:38:52 INFO    decam_chatterbox.app: MS260929v (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+23:48:07 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+00:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260929w (PRELIMINARY): 663 deg^2 [not a real superevent]
+00:29:00 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 22:27:25.018 is after this night's -12 deg morning crossing; reporting the following night
+00:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929w/MS260929w_darkhours.png
+00:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790720943.717319)
+00:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929w_darkhours.png
+00:29:05 INFO    decam_chatterbox.app: MS260929w (PRELIMINARY) handled in 5.44 s (1 plot(s), 0 warning(s))
+00:33:33 INFO    decam_chatterbox.ingest.decode: Decoded MS260929w (PRELIMINARY): 663 deg^2 [not a real superevent]
+00:33:33 INFO    decam_chatterbox.astro.almanac: Time 2026-09-29 22:27:25.018 is after this night's -12 deg morning crossing; reporting the following night
+00:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929w/MS260929w_darkhours.png
+00:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790721217.287919)
+00:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929w_darkhours.png
+00:33:38 INFO    decam_chatterbox.app: MS260929w (PRELIMINARY) handled in 5.71 s (1 plot(s), 0 warning(s))
+00:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260929w (RETRACTION): no localization [not a real superevent]
+00:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790721533.188219)
+00:38:53 INFO    decam_chatterbox.app: MS260929w (RETRACTION) handled in 0.28 s (0 plot(s), 0 warning(s))
+00:48:08 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+01:43:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260929x (PRELIMINARY): 737 deg^2 [not a real superevent]
+01:43:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929x/MS260929x_darkhours.png
+01:43:41 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790725421.593249)
+01:43:42 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929x_darkhours.png
+01:43:42 INFO    decam_chatterbox.app: MS260929x (PRELIMINARY) handled in 4.95 s (1 plot(s), 0 warning(s))
+01:48:08 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+01:48:12 INFO    decam_chatterbox.ingest.decode: Decoded MS260929x (PRELIMINARY): 737 deg^2 [not a real superevent]
+01:48:16 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260929x/MS260929x_darkhours.png
+01:48:16 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790725696.391179)
+01:48:17 INFO    decam_chatterbox.slackbot.client: Uploaded MS260929x_darkhours.png
+01:48:17 INFO    decam_chatterbox.app: MS260929x (PRELIMINARY) handled in 5.26 s (1 plot(s), 0 warning(s))
+02:29:04 INFO    decam_chatterbox.ingest.decode: Decoded MS260930a (PRELIMINARY): 23 deg^2 [not a real superevent]
+02:29:07 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930a/MS260930a_darkhours.png
+02:29:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790728147.576149)
+02:29:08 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930a_darkhours.png
+02:29:08 INFO    decam_chatterbox.app: MS260930a (PRELIMINARY) handled in 6.77 s (1 plot(s), 0 warning(s))
+02:33:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260930a (PRELIMINARY): 23 deg^2 [not a real superevent]
+02:33:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930a/MS260930a_darkhours.png
+02:33:41 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790728421.417939)
+02:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930a_darkhours.png
+02:33:43 INFO    decam_chatterbox.app: MS260930a (PRELIMINARY) handled in 8.11 s (1 plot(s), 0 warning(s))
+02:38:57 INFO    decam_chatterbox.ingest.decode: Decoded MS260930a (INITIAL): 23 deg^2 [not a real superevent]
+02:39:00 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930a/MS260930a_darkhours.png
+02:39:00 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790728740.601329)
+02:39:02 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930a_darkhours.png
+02:39:02 INFO    decam_chatterbox.app: MS260930a (INITIAL) handled in 7.40 s (1 plot(s), 0 warning(s))
+02:48:08 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+03:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260930b (PRELIMINARY): 569 deg^2 [not a real superevent]
+03:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930b/MS260930b_darkhours.png
+03:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790731745.526939)
+03:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930b_darkhours.png
+03:29:06 INFO    decam_chatterbox.app: MS260930b (PRELIMINARY) handled in 5.28 s (1 plot(s), 0 warning(s))
+03:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930b (PRELIMINARY): 569 deg^2 [not a real superevent]
+03:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930b/MS260930b_darkhours.png
+03:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790732017.687589)
+03:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930b_darkhours.png
+03:33:38 INFO    decam_chatterbox.app: MS260930b (PRELIMINARY) handled in 5.01 s (1 plot(s), 0 warning(s))
+03:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260930b (RETRACTION): no localization [not a real superevent]
+03:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790732332.996669)
+03:38:53 INFO    decam_chatterbox.app: MS260930b (RETRACTION) handled in 0.27 s (0 plot(s), 0 warning(s))
+03:48:09 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+04:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260930c (PRELIMINARY): 819 deg^2 [not a real superevent]
+04:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930c/MS260930c_darkhours.png
+04:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790735344.357669)
+04:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930c_darkhours.png
+04:29:05 INFO    decam_chatterbox.app: MS260930c (PRELIMINARY) handled in 5.31 s (1 plot(s), 0 warning(s))
+04:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930c (PRELIMINARY): 819 deg^2 [not a real superevent]
+04:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930c/MS260930c_darkhours.png
+04:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790735617.557459)
+04:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930c_darkhours.png
+04:33:38 INFO    decam_chatterbox.app: MS260930c (PRELIMINARY) handled in 4.99 s (1 plot(s), 0 warning(s))
+04:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260930c (INITIAL): 819 deg^2 [not a real superevent]
+04:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930c/MS260930c_darkhours.png
+04:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790735938.685369)
+04:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930c_darkhours.png
+04:39:00 INFO    decam_chatterbox.app: MS260930c (INITIAL) handled in 5.89 s (1 plot(s), 0 warning(s))
+04:48:09 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+05:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260930d (PRELIMINARY): 768 deg^2 [not a real superevent]
+05:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930d/MS260930d_darkhours.png
+05:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790738943.656939)
+05:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930d_darkhours.png
+05:29:05 INFO    decam_chatterbox.app: MS260930d (PRELIMINARY) handled in 5.32 s (1 plot(s), 0 warning(s))
+05:33:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260930d (PRELIMINARY): 768 deg^2 [not a real superevent]
+05:33:35 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930d/MS260930d_darkhours.png
+05:33:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790739216.011309)
+05:33:37 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930d_darkhours.png
+05:33:37 INFO    decam_chatterbox.app: MS260930d (PRELIMINARY) handled in 5.03 s (1 plot(s), 0 warning(s))
+05:38:53 INFO    decam_chatterbox.ingest.decode: Decoded MS260930d (RETRACTION): no localization [not a real superevent]
+05:38:53 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790739533.379129)
+05:38:53 INFO    decam_chatterbox.app: MS260930d (RETRACTION) handled in 0.35 s (0 plot(s), 0 warning(s))
+05:48:09 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+06:29:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260930e (PRELIMINARY): 1066 deg^2 [not a real superevent]
+06:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930e/MS260930e_darkhours.png
+06:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790742545.756229)
+06:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930e_darkhours.png
+06:29:06 INFO    decam_chatterbox.app: MS260930e (PRELIMINARY) handled in 5.29 s (1 plot(s), 0 warning(s))
+06:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930e (PRELIMINARY): 1066 deg^2 [not a real superevent]
+06:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930e/MS260930e_darkhours.png
+06:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790742817.862259)
+06:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930e_darkhours.png
+06:33:38 INFO    decam_chatterbox.app: MS260930e (PRELIMINARY) handled in 4.94 s (1 plot(s), 0 warning(s))
+06:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260930e (INITIAL): 1066 deg^2 [not a real superevent]
+06:38:57 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930e/MS260930e_darkhours.png
+06:38:57 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790743137.829409)
+06:38:58 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930e_darkhours.png
+06:38:58 INFO    decam_chatterbox.app: MS260930e (INITIAL) handled in 4.99 s (1 plot(s), 0 warning(s))
+06:48:09 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+07:29:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260930f (PRELIMINARY): 319 deg^2 [not a real superevent]
+07:29:05 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930f/MS260930f_darkhours.png
+07:29:06 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790746145.982189)
+07:29:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930f_darkhours.png
+07:29:06 INFO    decam_chatterbox.app: MS260930f (PRELIMINARY) handled in 4.80 s (1 plot(s), 0 warning(s))
+07:33:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260930f (PRELIMINARY): 319 deg^2 [not a real superevent]
+07:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930f/MS260930f_darkhours.png
+07:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790746420.879339)
+07:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930f_darkhours.png
+07:33:41 INFO    decam_chatterbox.app: MS260930f (PRELIMINARY) handled in 5.01 s (1 plot(s), 0 warning(s))
+07:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260930f (INITIAL): 319 deg^2 [not a real superevent]
+07:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930f/MS260930f_darkhours.png
+07:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790746738.861709)
+07:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930f_darkhours.png
+07:38:59 INFO    decam_chatterbox.app: MS260930f (INITIAL) handled in 4.74 s (1 plot(s), 0 warning(s))
+07:48:09 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+08:29:05 INFO    decam_chatterbox.ingest.decode: Decoded MS260930g (PRELIMINARY): 7 deg^2 [not a real superevent]
+08:29:08 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930g/MS260930g_darkhours.png
+08:29:08 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790749748.512139)
+08:29:09 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930g_darkhours.png
+08:29:09 INFO    decam_chatterbox.app: MS260930g (PRELIMINARY) handled in 6.40 s (1 plot(s), 0 warning(s))
+08:33:38 INFO    decam_chatterbox.ingest.decode: Decoded MS260930g (PRELIMINARY): 7 deg^2 [not a real superevent]
+08:33:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930g/MS260930g_darkhours.png
+08:33:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790750022.101549)
+08:33:43 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930g_darkhours.png
+08:33:43 INFO    decam_chatterbox.app: MS260930g (PRELIMINARY) handled in 6.72 s (1 plot(s), 0 warning(s))
+08:39:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260930g (INITIAL): 7 deg^2 [not a real superevent]
+08:39:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930g/MS260930g_darkhours.png
+08:39:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790750343.756069)
+08:39:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930g_darkhours.png
+08:39:04 INFO    decam_chatterbox.app: MS260930g (INITIAL) handled in 6.45 s (1 plot(s), 0 warning(s))
+08:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+09:29:00 INFO    decam_chatterbox.ingest.decode: Decoded MS260930h (PRELIMINARY): 1220 deg^2 [not a real superevent]
+09:29:03 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930h/MS260930h_darkhours.png
+09:29:03 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790753343.819089)
+09:29:04 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930h_darkhours.png
+09:29:04 INFO    decam_chatterbox.app: MS260930h (PRELIMINARY) handled in 5.17 s (1 plot(s), 0 warning(s))
+09:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930h (PRELIMINARY): 1220 deg^2 [not a real superevent]
+09:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930h/MS260930h_darkhours.png
+09:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790753617.896289)
+09:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930h_darkhours.png
+09:33:38 INFO    decam_chatterbox.app: MS260930h (PRELIMINARY) handled in 4.73 s (1 plot(s), 0 warning(s))
+09:38:51 INFO    decam_chatterbox.ingest.decode: Decoded MS260930h (RETRACTION): no localization [not a real superevent]
+09:38:51 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790753931.809419)
+09:38:51 INFO    decam_chatterbox.app: MS260930h (RETRACTION) handled in 0.19 s (0 plot(s), 0 warning(s))
+09:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+10:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260930i (PRELIMINARY): 697 deg^2 [not a real superevent]
+10:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930i/MS260930i_darkhours.png
+10:29:05 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790756944.942559)
+10:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930i_darkhours.png
+10:29:05 INFO    decam_chatterbox.app: MS260930i (PRELIMINARY) handled in 4.69 s (1 plot(s), 0 warning(s))
+10:33:35 INFO    decam_chatterbox.ingest.decode: Decoded MS260930i (PRELIMINARY): 697 deg^2 [not a real superevent]
+10:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930i/MS260930i_darkhours.png
+10:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790757218.643279)
+10:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930i_darkhours.png
+10:33:39 INFO    decam_chatterbox.app: MS260930i (PRELIMINARY) handled in 4.66 s (1 plot(s), 0 warning(s))
+10:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260930i (RETRACTION): no localization [not a real superevent]
+10:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790757532.583949)
+10:38:52 INFO    decam_chatterbox.app: MS260930i (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+10:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+11:29:06 INFO    decam_chatterbox.ingest.decode: Decoded MS260930j (PRELIMINARY): 1 deg^2 [not a real superevent]
+11:29:09 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930j/MS260930j_darkhours.png
+11:29:09 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790760549.755279)
+11:29:10 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930j_darkhours.png
+11:29:10 INFO    decam_chatterbox.app: MS260930j (PRELIMINARY) handled in 7.14 s (1 plot(s), 0 warning(s))
+11:33:40 INFO    decam_chatterbox.ingest.decode: Decoded MS260930j (PRELIMINARY): 1 deg^2 [not a real superevent]
+11:33:43 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930j/MS260930j_darkhours.png
+11:33:43 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790760823.892189)
+11:33:44 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930j_darkhours.png
+11:33:44 INFO    decam_chatterbox.app: MS260930j (PRELIMINARY) handled in 6.69 s (1 plot(s), 0 warning(s))
+11:38:56 INFO    decam_chatterbox.ingest.decode: Decoded MS260930j (INITIAL): 1 deg^2 [not a real superevent]
+11:38:59 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930j/MS260930j_darkhours.png
+11:38:59 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790761139.624069)
+11:39:00 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930j_darkhours.png
+11:39:00 INFO    decam_chatterbox.app: MS260930j (INITIAL) handled in 6.62 s (1 plot(s), 0 warning(s))
+11:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+12:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260930k (PRELIMINARY): 1484 deg^2 [not a real superevent]
+12:29:01 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 10:17:59.127 is after this night's -12 deg morning crossing; reporting the following night
+12:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930k/MS260930k_darkhours.png
+12:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790764144.530099)
+12:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930k_darkhours.png
+12:29:05 INFO    decam_chatterbox.app: MS260930k (PRELIMINARY) handled in 4.87 s (1 plot(s), 0 warning(s))
+12:33:33 INFO    decam_chatterbox.ingest.decode: Decoded MS260930k (PRELIMINARY): 1484 deg^2 [not a real superevent]
+12:33:33 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 10:17:59.127 is after this night's -12 deg morning crossing; reporting the following night
+12:33:37 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930k/MS260930k_darkhours.png
+12:33:37 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790764417.452409)
+12:33:38 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930k_darkhours.png
+12:33:38 INFO    decam_chatterbox.app: MS260930k (PRELIMINARY) handled in 4.92 s (1 plot(s), 0 warning(s))
+12:38:54 INFO    decam_chatterbox.ingest.decode: Decoded MS260930k (INITIAL): 1484 deg^2 [not a real superevent]
+12:38:54 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 10:17:59.127 is after this night's -12 deg morning crossing; reporting the following night
+12:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930k/MS260930k_darkhours.png
+12:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790764738.536569)
+12:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930k_darkhours.png
+12:38:59 INFO    decam_chatterbox.app: MS260930k (INITIAL) handled in 5.01 s (1 plot(s), 0 warning(s))
+12:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+13:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260930l (PRELIMINARY): 382 deg^2 [not a real superevent]
+13:29:01 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 11:28:24.773 is after this night's -12 deg morning crossing; reporting the following night
+13:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930l/MS260930l_darkhours.png
+13:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790767744.678379)
+13:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930l_darkhours.png
+13:29:05 INFO    decam_chatterbox.app: MS260930l (PRELIMINARY) handled in 4.87 s (1 plot(s), 0 warning(s))
+13:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930l (PRELIMINARY): 382 deg^2 [not a real superevent]
+13:33:34 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 11:28:24.773 is after this night's -12 deg morning crossing; reporting the following night
+13:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930l/MS260930l_darkhours.png
+13:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790768018.443839)
+13:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930l_darkhours.png
+13:33:39 INFO    decam_chatterbox.app: MS260930l (PRELIMINARY) handled in 4.73 s (1 plot(s), 0 warning(s))
+13:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260930l (RETRACTION): no localization [not a real superevent]
+13:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790768332.339009)
+13:38:52 INFO    decam_chatterbox.app: MS260930l (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+13:48:10 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+14:29:03 INFO    decam_chatterbox.ingest.decode: Decoded MS260930m (PRELIMINARY): 101 deg^2 [not a real superevent]
+14:29:03 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 12:12:52.273 is after this night's -12 deg morning crossing; reporting the following night
+14:29:06 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930m/MS260930m_darkhours.png
+14:29:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790771347.080829)
+14:29:07 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930m_darkhours.png
+14:29:07 INFO    decam_chatterbox.app: MS260930m (PRELIMINARY) handled in 5.24 s (1 plot(s), 0 warning(s))
+14:33:36 INFO    decam_chatterbox.ingest.decode: Decoded MS260930m (PRELIMINARY): 101 deg^2 [not a real superevent]
+14:33:36 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 12:12:52.273 is after this night's -12 deg morning crossing; reporting the following night
+14:33:40 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930m/MS260930m_darkhours.png
+14:33:40 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790771620.536399)
+14:33:41 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930m_darkhours.png
+14:33:41 INFO    decam_chatterbox.app: MS260930m (PRELIMINARY) handled in 5.55 s (1 plot(s), 0 warning(s))
+14:38:55 INFO    decam_chatterbox.ingest.decode: Decoded MS260930m (INITIAL): 101 deg^2 [not a real superevent]
+14:38:55 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 12:12:52.273 is after this night's -12 deg morning crossing; reporting the following night
+14:38:58 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930m/MS260930m_darkhours.png
+14:38:58 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790771938.822019)
+14:38:59 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930m_darkhours.png
+14:38:59 INFO    decam_chatterbox.app: MS260930m (INITIAL) handled in 5.08 s (1 plot(s), 0 warning(s))
+14:48:11 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}
+15:29:01 INFO    decam_chatterbox.ingest.decode: Decoded MS260930n (PRELIMINARY): 1217 deg^2 [not a real superevent]
+15:29:01 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 13:24:05.326 is after this night's -12 deg morning crossing; reporting the following night
+15:29:04 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930n/MS260930n_darkhours.png
+15:29:04 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790774944.702779)
+15:29:05 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930n_darkhours.png
+15:29:05 INFO    decam_chatterbox.app: MS260930n (PRELIMINARY) handled in 4.76 s (1 plot(s), 0 warning(s))
+15:33:34 INFO    decam_chatterbox.ingest.decode: Decoded MS260930n (PRELIMINARY): 1217 deg^2 [not a real superevent]
+15:33:35 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 13:24:05.326 is after this night's -12 deg morning crossing; reporting the following night
+15:33:38 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930n/MS260930n_darkhours.png
+15:33:38 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790775218.464759)
+15:33:39 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930n_darkhours.png
+15:33:39 INFO    decam_chatterbox.app: MS260930n (PRELIMINARY) handled in 4.70 s (1 plot(s), 0 warning(s))
+15:38:52 INFO    decam_chatterbox.ingest.decode: Decoded MS260930n (RETRACTION): no localization [not a real superevent]
+15:38:52 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1790775532.346689)
+15:38:52 INFO    decam_chatterbox.app: MS260930n (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+15:48:11 ERROR   decam_chatterbox.heartbeat: Heartbeat post failed: The request to the Slack API failed. (url: https://slack.com/api/chat.postMessage)
+The server responded with: {'ok': False, 'error': 'channel_not_found'}

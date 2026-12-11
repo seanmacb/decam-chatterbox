@@ -1,0 +1,121 @@
+19:10:42 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+19:10:43 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+19:10:43 INFO    decam_chatterbox.heartbeat: Started, watching kafka://kafka.scimma.org/igwn.gwalert (group not yet resolved)
+19:10:44 ERROR   decam_chatterbox.heartbeat: Posting to slack.heartbeat_channel '#chatterbox-heartbeat' failed (channel_not_found); posting to '#chatterbox-alert' instead
+19:10:44 INFO    decam_chatterbox.slackbot.client: Posted to C0BEH1V3B46 (ts=1791479444.271949)
+19:10:44 INFO    decam_chatterbox.ingest.source: Opening kafka://kafka.scimma.org/igwn.gwalert as group sean.macbride-1255763d-decam-chatterbox
+19:10:54 INFO    decam_chatterbox.ingest.decode: Decoded MS261001b (PRELIMINARY): 569 deg^2 [not a real superevent]
+WARNING: AstropyDeprecationWarning: reproject.healpix.utils is a private module and will be removed in a future version.  Please use the public API from reproject.healpix instead. [ligo.skymap.plot.reproject_from_healpix_moc]
+19:10:58 WARNING astropy: AstropyDeprecationWarning: reproject.healpix.utils is a private module and will be removed in a future version.  Please use the public API from reproject.healpix instead.
+19:11:00 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS261001b/MS261001b_darkhours.png
+19:11:01 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479461.048469)
+19:11:02 INFO    decam_chatterbox.slackbot.client: Uploaded MS261001b_darkhours.png
+19:11:02 INFO    decam_chatterbox.app: MS261001b (PRELIMINARY) handled in 10.02 s (1 plot(s), 0 warning(s))
+19:11:02 INFO    decam_chatterbox.ingest.decode: Decoded MS260930t (PRELIMINARY): 842 deg^2 [not a real superevent]
+19:11:02 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 19:10:15.059 is after this night's -12 deg morning crossing; reporting the following night
+19:11:06 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930t/MS260930t_darkhours.png
+19:11:06 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479466.265099)
+19:11:06 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930t_darkhours.png
+19:11:06 INFO    decam_chatterbox.app: MS260930t (PRELIMINARY) handled in 4.75 s (1 plot(s), 0 warning(s))
+19:11:06 INFO    decam_chatterbox.ingest.decode: Decoded MS260930r (RETRACTION): no localization [not a real superevent]
+19:11:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479467.056839)
+19:11:07 INFO    decam_chatterbox.app: MS260930r (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+19:11:07 INFO    decam_chatterbox.ingest.decode: Decoded MS260930t (RETRACTION): no localization [not a real superevent]
+19:11:07 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479467.231669)
+19:11:07 INFO    decam_chatterbox.app: MS260930t (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+19:11:07 INFO    decam_chatterbox.ingest.decode: Decoded MS260930u (INITIAL): 676 deg^2 [not a real superevent]
+19:11:07 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 20:24:52.246 is after this night's -12 deg morning crossing; reporting the following night
+19:11:11 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930u/MS260930u_darkhours.png
+19:11:11 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479471.485429)
+19:11:12 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930u_darkhours.png
+19:11:12 INFO    decam_chatterbox.app: MS260930u (INITIAL) handled in 4.97 s (1 plot(s), 0 warning(s))
+19:11:12 INFO    decam_chatterbox.ingest.decode: Decoded MS261001h (RETRACTION): no localization [not a real superevent]
+19:11:12 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479472.371209)
+19:11:12 INFO    decam_chatterbox.app: MS261001h (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+19:11:13 INFO    decam_chatterbox.ingest.decode: Decoded MS260930x (PRELIMINARY): 737 deg^2 [not a real superevent]
+19:11:17 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930x/MS260930x_darkhours.png
+19:11:17 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479477.453649)
+19:11:18 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930x_darkhours.png
+19:11:18 INFO    decam_chatterbox.app: MS260930x (PRELIMINARY) handled in 5.22 s (1 plot(s), 0 warning(s))
+19:11:18 INFO    decam_chatterbox.ingest.decode: Decoded MS261001a (RETRACTION): no localization [not a real superevent]
+19:11:18 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479478.774719)
+19:11:18 INFO    decam_chatterbox.app: MS261001a (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+19:11:19 INFO    decam_chatterbox.ingest.decode: Decoded MS260930o (PRELIMINARY): 960 deg^2 [not a real superevent]
+19:11:19 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 14:23:07.517 is after this night's -12 deg morning crossing; reporting the following night
+19:11:22 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930o/MS260930o_darkhours.png
+19:11:22 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479482.920669)
+19:11:23 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930o_darkhours.png
+19:11:23 INFO    decam_chatterbox.app: MS260930o (PRELIMINARY) handled in 4.86 s (1 plot(s), 0 warning(s))
+19:11:25 INFO    decam_chatterbox.ingest.decode: Decoded MS260930p (PRELIMINARY): 122 deg^2 [not a real superevent]
+19:11:26 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 15:19:28.473 is after this night's -12 deg morning crossing; reporting the following night
+19:11:29 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930p/MS260930p_darkhours.png
+19:11:29 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479489.622189)
+19:11:30 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930p_darkhours.png
+19:11:30 INFO    decam_chatterbox.app: MS260930p (PRELIMINARY) handled in 6.78 s (1 plot(s), 0 warning(s))
+19:11:32 INFO    decam_chatterbox.ingest.decode: Decoded MS260930s (PRELIMINARY): 151 deg^2 [not a real superevent]
+19:11:32 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 18:20:05.177 is after this night's -12 deg morning crossing; reporting the following night
+19:11:36 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930s/MS260930s_darkhours.png
+19:11:36 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479496.312529)
+19:11:37 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930s_darkhours.png
+19:11:37 INFO    decam_chatterbox.app: MS260930s (PRELIMINARY) handled in 6.54 s (1 plot(s), 0 warning(s))
+19:11:37 INFO    decam_chatterbox.ingest.decode: Decoded MS260930r (PRELIMINARY): 1263 deg^2 [not a real superevent]
+19:11:37 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 17:21:51.345 is after this night's -12 deg morning crossing; reporting the following night
+19:11:41 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930r/MS260930r_darkhours.png
+19:11:41 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479501.229969)
+19:11:42 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930r_darkhours.png
+19:11:42 INFO    decam_chatterbox.app: MS260930r (PRELIMINARY) handled in 5.30 s (1 plot(s), 0 warning(s))
+19:11:42 INFO    decam_chatterbox.ingest.decode: Decoded MS261001g (RETRACTION): no localization [not a real superevent]
+19:11:42 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479502.434349)
+19:11:42 INFO    decam_chatterbox.app: MS261001g (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+19:11:42 INFO    decam_chatterbox.ingest.decode: Decoded MS260930o (PRELIMINARY): 960 deg^2 [not a real superevent]
+19:11:43 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 14:23:07.517 is after this night's -12 deg morning crossing; reporting the following night
+19:11:46 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930o/MS260930o_darkhours.png
+19:11:46 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479506.504209)
+19:11:47 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930o_darkhours.png
+19:11:47 INFO    decam_chatterbox.app: MS260930o (PRELIMINARY) handled in 4.81 s (1 plot(s), 0 warning(s))
+19:11:47 INFO    decam_chatterbox.ingest.decode: Decoded MS260930p (RETRACTION): no localization [not a real superevent]
+19:11:47 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479507.420709)
+19:11:47 INFO    decam_chatterbox.app: MS260930p (RETRACTION) handled in 0.17 s (0 plot(s), 0 warning(s))
+19:11:47 INFO    decam_chatterbox.ingest.decode: Decoded MS260930q (RETRACTION): no localization [not a real superevent]
+19:11:47 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479507.598099)
+19:11:47 INFO    decam_chatterbox.app: MS260930q (RETRACTION) handled in 0.18 s (0 plot(s), 0 warning(s))
+19:11:48 INFO    decam_chatterbox.ingest.decode: Decoded MS260930o (INITIAL): 960 deg^2 [not a real superevent]
+19:11:48 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 14:23:07.517 is after this night's -12 deg morning crossing; reporting the following night
+19:11:51 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930o/MS260930o_darkhours.png
+19:11:51 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479511.827849)
+19:11:52 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930o_darkhours.png
+19:11:52 INFO    decam_chatterbox.app: MS260930o (INITIAL) handled in 5.14 s (1 plot(s), 0 warning(s))
+19:11:53 INFO    decam_chatterbox.ingest.decode: Decoded MS260930u (PRELIMINARY): 676 deg^2 [not a real superevent]
+19:11:53 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 20:24:52.246 is after this night's -12 deg morning crossing; reporting the following night
+19:11:56 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930u/MS260930u_darkhours.png
+19:11:57 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479517.003339)
+19:11:57 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930u_darkhours.png
+19:11:57 INFO    decam_chatterbox.app: MS260930u (PRELIMINARY) handled in 5.13 s (1 plot(s), 0 warning(s))
+19:11:58 INFO    decam_chatterbox.ingest.decode: Decoded MS260930q (PRELIMINARY): 1410 deg^2 [not a real superevent]
+19:11:58 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 16:12:11.671 is after this night's -12 deg morning crossing; reporting the following night
+19:12:01 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930q/MS260930q_darkhours.png
+19:12:02 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479521.964319)
+19:12:02 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930q_darkhours.png
+19:12:02 INFO    decam_chatterbox.app: MS260930q (PRELIMINARY) handled in 4.72 s (1 plot(s), 0 warning(s))
+19:12:04 INFO    decam_chatterbox.ingest.decode: Decoded MS260930p (PRELIMINARY): 122 deg^2 [not a real superevent]
+19:12:04 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 15:19:28.473 is after this night's -12 deg morning crossing; reporting the following night
+19:12:08 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS260930p/MS260930p_darkhours.png
+19:12:08 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479528.495799)
+19:12:09 INFO    decam_chatterbox.slackbot.client: Uploaded MS260930p_darkhours.png
+19:12:09 INFO    decam_chatterbox.app: MS260930p (PRELIMINARY) handled in 6.62 s (1 plot(s), 0 warning(s))
+19:12:09 INFO    decam_chatterbox.ingest.decode: Decoded MS261001c (PRELIMINARY): 749 deg^2 [not a real superevent]
+19:12:13 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS261001c/MS261001c_darkhours.png
+19:12:13 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479533.253449)
+19:12:14 INFO    decam_chatterbox.slackbot.client: Uploaded MS261001c_darkhours.png
+19:12:14 INFO    decam_chatterbox.app: MS261001c (PRELIMINARY) handled in 4.71 s (1 plot(s), 0 warning(s))
+19:12:16 INFO    decam_chatterbox.ingest.decode: Decoded MS261001k (PRELIMINARY): 22 deg^2 [not a real superevent]
+19:12:16 INFO    decam_chatterbox.astro.almanac: Time 2026-10-01 10:27:02.303 is after this night's -12 deg morning crossing; reporting the following night
+19:12:19 INFO    decam_chatterbox.plots.darkhours: Wrote /home/des/smacbr/.decam-chatterbox/work/plots/MS261001k/MS261001k_darkhours.png
+19:12:19 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQS7X5M (ts=1791479539.816339)
+19:12:20 INFO    decam_chatterbox.slackbot.client: Uploaded MS261001k_darkhours.png
+19:12:20 INFO    decam_chatterbox.app: MS261001k (PRELIMINARY) handled in 6.71 s (1 plot(s), 0 warning(s))
+19:12:22 INFO    decam_chatterbox.ingest.decode: Decoded MS260930s (INITIAL): 151 deg^2 [not a real superevent]
+19:12:23 INFO    decam_chatterbox.astro.almanac: Time 2026-09-30 18:20:05.177 is after this night's -12 deg morning crossing; reporting the following night
+19:12:23 INFO    decam_chatterbox.heartbeat: Shutting down (interrupted) after 22 alert(s)
+19:12:23 INFO    decam_chatterbox.slackbot.client: Posted to C0C4HQLN815 (ts=1791479543.554149)
+Handled 22 record(s).

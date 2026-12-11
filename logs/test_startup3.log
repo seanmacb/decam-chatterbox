@@ -1,0 +1,50 @@
+15:15:49 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+15:15:50 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+15:15:51 INFO    decam_chatterbox.ingest.source: Opening kafka://kafka.scimma.org/igwn.gwalert as group decam-chatterbox
+15:15:51 ERROR   decam_chatterbox.app: Failure while monitoring for alerts (scimma) (no event): Ambiguous credentials found for hostname 'kafka.scimma.org' with no username specified
+Matched credentials:
+  seanmacb which has no associated hostname
+  sean.macbride which has no associated hostname
+  sean.macbride-1255763d which has no associated hostname
+To select a specific credential to use, embed its username in the URL:
+  kafka://<username>@kafka.scimma.org/igwn.gwalert
+Traceback (most recent call last):
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/io.py", line 126, in open
+    credential = select_matching_auth(self.auth, broker_addresses[0], username)
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/auth.py", line 378, in select_matching_auth
+    raise AmbiguousCredentialError(err)
+hop.auth.AmbiguousCredentialError: Ambiguous credentials found for hostname 'kafka.scimma.org' with no username specified
+Matched credentials:
+  seanmacb which has no associated hostname
+  sean.macbride which has no associated hostname
+  sean.macbride-1255763d which has no associated hostname
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/app.py", line 311, in run_service
+    for record, metadata in source:
+                            ^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/ingest/source.py", line 171, in __iter__
+    self._stream = self._open()
+                   ~~~~~~~~~~^^
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/ingest/source.py", line 168, in _open
+    return hop.io.Stream(auth=True).open(self.url, mode="r", group_id=self.group_id)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/io.py", line 131, in open
+    raise AmbiguousCredentialError(msg)
+hop.auth.AmbiguousCredentialError: Ambiguous credentials found for hostname 'kafka.scimma.org' with no username specified
+Matched credentials:
+  seanmacb which has no associated hostname
+  sean.macbride which has no associated hostname
+  sean.macbride-1255763d which has no associated hostname
+To select a specific credential to use, embed its username in the URL:
+  kafka://<username>@kafka.scimma.org/igwn.gwalert
+15:15:51 INFO    decam_chatterbox.slackbot.client: Posted to C0BEH1V3B46 (ts=1790601351.404369)
+Monitoring stopped: AmbiguousCredentialError: Ambiguous credentials found for hostname 'kafka.scimma.org' with no username specified
+Matched credentials:
+  seanmacb which has no associated hostname
+  sean.macbride which has no associated hostname
+  sean.macbride-1255763d which has no associated hostname
+To select a specific credential to use, embed its username in the URL:
+  kafka://<username>@kafka.scimma.org/igwn.gwalert

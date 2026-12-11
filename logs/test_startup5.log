@@ -1,0 +1,19 @@
+15:19:59 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+15:20:00 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+15:20:01 INFO    decam_chatterbox.ingest.source: Opening kafka://sean.macbride-1255763d@kafka.scimma.org/igwn.gwalert as group decam-chatterbox
+15:20:04 ERROR   decam_chatterbox.app: Failure while monitoring for alerts (scimma) (no event): KafkaError{code=GROUP_AUTHORIZATION_FAILED,val=30,str="FindCoordinator response error: Group authorization failed."}
+Traceback (most recent call last):
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/app.py", line 311, in run_service
+    for record, metadata in source:
+                            ^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/decam_chatterbox/ingest/source.py", line 172, in __iter__
+    for message, metadata in self._stream.read(metadata=True, autocommit=False):
+                             ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/hop/io.py", line 488, in read
+    for message in self._consumer.stream(autocommit=autocommit, **kwargs):
+                   ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/des/smacbr/decam-chatterbox/.venv/lib64/python3.13/site-packages/adc/consumer.py", line 199, in _stream_forever
+    raise (confluent_kafka.KafkaException(err))
+cimpl.KafkaException: KafkaError{code=GROUP_AUTHORIZATION_FAILED,val=30,str="FindCoordinator response error: Group authorization failed."}
+15:20:04 INFO    decam_chatterbox.slackbot.client: Posted to C0BEH1V3B46 (ts=1790601604.766599)
+Monitoring stopped: KafkaException: KafkaError{code=GROUP_AUTHORIZATION_FAILED,val=30,str="FindCoordinator response error: Group authorization failed."}

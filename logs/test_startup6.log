@@ -1,0 +1,4 @@
+15:22:30 INFO    decam_chatterbox.config: Loading configuration from config.yaml
+15:22:31 INFO    decam_chatterbox.heartbeat: Heartbeat posting every 3600 s
+15:22:31 INFO    decam_chatterbox.ingest.source: Opening kafka://kafka.scimma.org/igwn.gwalert as group 
+python: /project/src/confluent_kafka/src/Consumer.c:1777: Consumer_init: Assertion `self->u.Consumer.rkqu' failed.
