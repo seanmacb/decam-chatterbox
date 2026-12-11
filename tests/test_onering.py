@@ -90,8 +90,20 @@ FAKE_MODULES = {
                 json.dump({"ra": list(map(float, ra)), "filt": list(filt)}, f)
     """,
     "awesomeness_functions.py": """
+        import hex_object
+
         def mjd_to_date_time(mjd, with_date=False):
             return str(mjd)
+
+        def get_hexinfo(ra, dec, prob, expTime, filt, mjd, detP, get_sunrise_sunset=False, camera="decam"):
+            # As Main-Injector's: an empty list comes back bare, without
+            # the sunrise and sunset run_or unpacks.
+            if len(ra) == 0:
+                return []
+            hexes = [hex_object.HexObject(r, d) for r, d in zip(ra, dec)]
+            if get_sunrise_sunset:
+                return hexes, mjd + 0.4, mjd
+            return hexes
     """,
     "hex_object.py": """
         class HexObject:
@@ -108,9 +120,13 @@ FAKE_MODULES = {
     # equatorialToObservational is copied verbatim: it returns None for an
     # array of exactly one hex.
     "mags.py": MAGS_SOURCE,
-    # Just enough of run_or's behaviour: every hex once, a dithered second
-    # pass of each hex whose dither observe_hex moved, times printed in
-    # order, the JSON written, and a post to the DESGW API at the end.
+    # Just enough of run_or's behaviour, bugs included: hexes cut at the
+    # inner and outer levels with Main-Injector's off-by-one (the hex that
+    # crosses the outer level is left out), get_hexinfo called for inner
+    # then outer, each hex observed once, a dithered second pass of each hex
+    # whose dither observe_hex moved -- flushed after every two first passes
+    # and dropped if still pending when the first passes run out -- times
+    # printed in order, the JSON written, and a post to the DESGW API.
     "OneRing.py": """
         import json
         import numpy as np
@@ -130,16 +146,27 @@ FAKE_MODULES = {
             # As get_hexinfo does for the inner region, here a single hex --
             # what a well-localized event gives.
             mags.observed(ra_c[:1], dec_c[:1], None, mjd)
-            ra, dec, filt, second = [], [], [], []
-            t = mjd + 0.5
-            for r, d in zip(ra_c, dec_c):
-                h = hex_object.HexObject(r, d)
-                ra.append(r); dec.append(d); filt.append(flt[0])
-                h.observe_hex(t)
+            prob = np.full(len(ra_c), 0.6 / len(ra_c))
+            order = np.argsort(prob)[::-1]
+            cumsum = np.cumsum(prob[order])
+            outer_index = np.argmax(cumsum >= outer)
+            inner_index = np.argmax(cumsum >= inner)
+            inner_i, outer_i = order[:inner_index], order[inner_index:outer_index]
+            hexes, sunrise, sunset = af.get_hexinfo(
+                ra_c[inner_i], dec_c[inner_i], prob[inner_i], exp_inner, flt, mjd, detP, True)
+            hexes = hexes + list(af.get_hexinfo(
+                ra_c[outer_i], dec_c[outer_i], prob[outer_i], exp_outer, flt, mjd, detP))
+            ra, dec, filt, pending = [], [], [], []
+            for n, h in enumerate(hexes, 1):
+                ra.append(h.ra); dec.append(h.dec); filt.append(flt[0])
+                h.observe_hex(mjd)
                 if h.dither == [0.06389, 0.287436]:
-                    second.append(h)
-            for h in second:
-                ra.append(h.ra + h.dither[0]); dec.append(h.dec + h.dither[1]); filt.append(flt[1])
+                    pending.append(h)
+                if n % 2 == 0:
+                    for p in pending:
+                        ra.append(p.ra + p.dither[0]); dec.append(p.dec + p.dither[1]); filt.append(flt[1])
+                    pending = []
+            t = mjd + 0.05
             for i in range(len(ra)):
                 print(af.mjd_to_date_time(t + i * 0.002))
             jsonMaker.writeJson(np.array(ra), np.array(dec), [exp_inner[0]] * len(ra), filt,
@@ -180,7 +207,7 @@ def trigger(config):
 @pytest.fixture
 def hexfile(tmp_path) -> Path:
     path = tmp_path / "hex.txt"
-    path.write_text("# RA DEC\n60.0 -40.0\n-170.0 -41.5\n")
+    path.write_text("# RA DEC\n60.0 -40.0\n-170.0 -41.5\n61.5 -40.0\n")
     return path
 
 
@@ -232,12 +259,28 @@ def test_run_onering_plans_with_fake_main_injector(trigger, onering_config, hexf
 
     by_name = {r.name: r for r in results}
     one, two = by_name["gi_1pass"], by_name["gi_2pass"]
+    # Every hex is scheduled, though run_or's cut leaves out the third (the
+    # one whose probability crosses the capped outer level).
+    raw = json.loads((out_dir / "onering" / "gi_2pass" / "result.json").read_text())
+    assert raw["hexes_added"] == 1
     # One pass: the patched observe_hex keeps every hex out of the second
     # pass queue.
-    assert [v["pass"] for v in one.visits] == [1, 1]
-    assert [v["pass"] for v in two.visits] == [1, 1, 2, 2]
-    assert two.n_pointings == 2
-    assert len(two.exposures) == 8  # 4 visits x 2 bands
+    assert [v["pass"] for v in one.visits] == [1, 1, 1]
+    # Two passes: run_or flushes second passes in pairs and drops the third
+    # hex's when the first passes run out; it is appended, after the rest.
+    assert [v["pass"] for v in two.visits] == [1, 1, 2, 2, 1, 2]
+    assert raw["second_passes_added"] == 1
+    assert two.visits[-1].get("added") and not any(v.get("added") for v in two.visits[:-1])
+    assert two.visits[-1]["mjd"] > two.visits[-2]["mjd"]
+    assert two.n_pointings == 3
+    hexes = {(round(v["hex_ra"] % 360, 3), round(v["hex_dec"], 3)) for v in two.visits}
+    assert len(hexes) == 3
+    for h in hexes:
+        passes = sorted(
+            v["pass"] for v in two.visits if (round(v["hex_ra"] % 360, 3), round(v["hex_dec"], 3)) == h
+        )
+        assert passes == [1, 2]
+    assert len(two.exposures) == 12  # 6 visits x 2 bands
     assert all(v["mjd"] is not None for v in two.visits)
     assert two.local_prob == pytest.approx(0.42)
 
@@ -249,11 +292,10 @@ def test_run_onering_plans_with_fake_main_injector(trigger, onering_config, hexf
     assert called["exp"][0] == pytest.approx(visit_seconds(2, onering_config))
 
     # The DESGW API post was intercepted, not made.
-    raw = json.loads((out_dir / "onering" / "gi_2pass" / "result.json").read_text())
     assert raw["api_calls_suppressed"] == 1
 
     saved = json.loads(two.json_path.read_text())
-    assert len(saved) == 8
+    assert len(saved) == 12
     summary = json.loads((out_dir / "strategies.json").read_text())
     assert [s["name"] for s in summary] == [r.name for r in results]
 
