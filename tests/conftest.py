@@ -161,6 +161,8 @@ def config(tmp_path):
     cfg.paths.work_dir = str(tmp_path / "work")
     # Tests must never reach the network.
     cfg.enrich.gracedb = False
+    # Nor read the real exposure list from the home directory.
+    cfg.templates.enabled = False
     # The strategy has tests of its own; everywhere else it would only add
     # gwemopt's runtime to every high-priority notice.
     cfg.strategy.enabled = False

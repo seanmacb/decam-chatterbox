@@ -45,15 +45,20 @@ the dark-hours plot), plus an animation in its thread (see below):
 - **Weather and site links** for Cerro Tololo.
 - **Localization contour over accessible dark hours**: a full-sky map coloured
   by hours per pixel with airmass < 2 while the Sun is below -12 deg, with the
-  localization drawn on top.
-- **What DECam can reach inside the 90% localization tonight**, separately
-  as **probability** and as **area** (% and deg^2): the share of the region
-  that reaches airmass < 2 at any point during the night, plus the max, mean
-  and probability-weighted mean accessible hours there. Both are reported
-  because neither implies the other: a region can be half accessible by area
-  while almost none of its probability ever rises, or the reverse (a real, if
-  unlucky, example is in `tests/data/samples` -- see below). See
-  [Coverage of the credible region](#coverage-of-the-credible-region).
+  localization drawn on top -- both the plain fraction of the region that is
+  ever accessible and the *probability-weighted* mean accessible time are
+  reported, because they can disagree: a region can be half accessible by area
+  while almost none of its probability ever rises (a real, if unlucky,
+  example is in `tests/data/samples` -- see below).
+- **Existing DECam template coverage**: one panel per band (g, r, i, z) with
+  the CCDs of every pre-event DECam exposure from an exposure list
+  (`templates.catalog_path`, DELVE DR3's by default) drawn over the 50% and
+  90% credible regions, and the share of each region's probability that
+  falls on a CCD listed per band. Coverage is computed with DECam's CCD
+  layout, so chip gaps and the two dead CCDs count as uncovered. "Before the
+  event" is by night: an exposure counts only if its `nite` is earlier than
+  the night of the event at CTIO, since the list has no exposure times. A
+  missing list skips this with a warning.
 - **A chirp-mass line**, best-effort from GraceDB: the one number in this
   message the notice schema has no field for.
 - **A high-priority triage badge**, when `PriorityConfig`'s thresholds on FAR,
@@ -409,9 +414,9 @@ decam_chatterbox/
   ingest/         notice decoding (JSON + Avro), transports (SCIMMA, files, replay),
                   the optional GraceDB chirp-mass lookup
   astro/          skymap credible regions, the CTIO almanac, accessible dark hours,
-                  when the field is visible
+                  the DECam CCD layout, template coverage from an exposure list
   plots/          dark-hours map with the localization contour drawn on it, and the
-                  animated airmass map of night zero
+                  animated airmass map of night zero, template coverage per band
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
   strategy/       observing strategy for a triggered event: gwemopt pointings,
                   ordered with OneRing (onering_runner.py runs in Main-Injector's env)

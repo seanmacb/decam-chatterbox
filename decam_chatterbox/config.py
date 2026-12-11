@@ -22,6 +22,7 @@ __all__ = [
     "EnrichConfig",
     "PriorityConfig",
     "HeartbeatConfig",
+    "TemplatesConfig",
     "StrategyConfig",
     "OneRingConfig",
     "PathsConfig",
@@ -212,6 +213,24 @@ class HeartbeatConfig:
 
 
 @dataclass
+class TemplatesConfig:
+    """Existing DECam template coverage of the localization.
+
+    Templates are DECam exposures from before the event, from an exposure
+    list CSV (DELVE DR3's by default; see
+    `decam_chatterbox.astro.templates` for the columns). The coverage plot,
+    one panel per band, is attached to the alert's own post.
+    """
+
+    enabled: bool = True
+    #: The exposure list. A missing file skips the plot with a warning.
+    catalog_path: str = "~/delve_dr3qr_combo_v10.csv"
+    bands: list[str] = field(default_factory=lambda: ["g", "r", "i", "z"])
+    #: Drop exposures with a lower effective-time ratio; 0 keeps them all.
+    min_teff: float = 0.0
+    #: Per band, footprints beyond this are drawn as a random subset (the
+    #: reported coverage always uses every exposure).
+    max_exposures_drawn: int = 3000
 class StrategyConfig:
     """Automatic DECam observing strategy for an event we trigger on.
 
@@ -337,6 +356,7 @@ class Config:
     enrich: EnrichConfig = field(default_factory=EnrichConfig)
     priority: PriorityConfig = field(default_factory=PriorityConfig)
     heartbeat: HeartbeatConfig = field(default_factory=HeartbeatConfig)
+    templates: TemplatesConfig = field(default_factory=TemplatesConfig)
     strategy: StrategyConfig = field(default_factory=StrategyConfig)
     onering: OneRingConfig = field(default_factory=OneRingConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)

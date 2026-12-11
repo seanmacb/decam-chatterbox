@@ -133,6 +133,20 @@ heartbeat:
   # Seconds between posts. 3600 is hourly.
   interval_s: 3600.0
 
+templates:
+  # Existing DECam template coverage of the localization, one panel per band,
+  # attached to the alert's post. Templates are exposures from nights before
+  # the event's night at CTIO, read from an exposure-list CSV with at least
+  # expnum, ra, dec, band and nite columns (t_eff for min_teff). A missing
+  # file skips the plot with a warning.
+  enabled: true
+  catalog_path: ~/delve_dr3qr_combo_v10.csv
+  bands: [g, r, i, z]
+  # Drop exposures with a lower effective-time ratio; 0 keeps them all.
+  min_teff: 0.0
+  # Per band, draw at most this many footprints (a random subset; the
+  # reported coverage always counts every exposure).
+  max_exposures_drawn: 3000
 strategy:
   # Automatic DECam observing strategy, for an event we trigger on. The plan
   # is posted as a reply in the alert's thread and saved under
