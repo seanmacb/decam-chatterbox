@@ -13,7 +13,7 @@ decam-chatterbox and only the standard library and numpy at the top level.
 ``request.json`` names the skymap (a flat HEALPix map), the hex file of
 pointings to order (two columns, RA and Dec -- gwemopt's choice, in place of
 OneRing's all-sky hex list), the first-pass band and the visit length, and
-where to write the result. ``run_or`` is then called unchanged, with four
+where to write the result. ``run_or`` is then called unchanged, with five
 adjustments made around it rather than inside it:
 
 1. ``desgw_db_writer.api.DESGWApi`` is replaced with a stub. ``run_or`` ends
@@ -28,6 +28,13 @@ adjustments made around it rather than inside it:
    reaches ``probArea_outer``, and finds none at all when it never does.
 4. The observation times ``run_or`` computes (and only prints) are captured,
    along with the positions it writes to its JSON.
+5. ``mags.observed.equatorialToObservational`` is replaced with a version
+   that handles exactly one hex. Main-Injector's returns hour angle and
+   zenith distance for a scalar (via an exception) or for two or more hexes
+   (``len(ra) > 1``), but falls through and returns None for an array of
+   one -- so ``run_or`` crashes with "cannot unpack non-iterable NoneType"
+   whenever a credible region (typically the 50% one, of a well-localized
+   event) fits in a single hex.
 
 The result is written as JSON: one record per OneRing visit, in order.
 """
@@ -80,6 +87,29 @@ def _prob_in_hexes(skymap, hexfile, resolution):
     return float(np.sum(per_hex)), int(ra_c.size)
 
 
+def _patch_single_hex(mags) -> None:
+    """(5) Make ``equatorialToObservational`` handle an array of one hex.
+
+    Same arithmetic as Main-Injector's: a scalar keeps its unwrapped hour
+    angle, as its exception path does; any array -- one element included --
+    has hour angles above pi wrapped by 2 pi, as its ``len > 1`` path does.
+    """
+    import numpy as np
+
+    def equatorial_to_observational(self, ra, dec, lst, latitude):
+        if getattr(self, "verbose", False):
+            print("\t LST to HA,zenith distance")
+        if np.ndim(ra) == 0:
+            ha = lst - ra
+            return ha, self.zenithDistance(ha, dec, latitude)
+        ha = lst - np.asarray(ra, dtype=float)
+        zd = self.zenithDistance(ha, dec, latitude)
+        ha = np.where(ha > np.pi, ha - 2 * np.pi, ha)
+        return ha, zd
+
+    mags.observed.equatorialToObservational = equatorial_to_observational
+
+
 def main(request_path: str) -> int:
     with open(request_path) as f:
         req = json.load(f)
@@ -96,7 +126,10 @@ def main(request_path: str) -> int:
         import awesomeness_functions as af
         import hex_object
         import jsonMaker
+        import mags
         import OneRing
+
+        _patch_single_hex(mags)
 
         # (3) Cap the thresholds at what the hexes can reach.
         prob_total, n_hexes = _prob_in_hexes(req["skymap"], req["hexfile"], req["resolution"])

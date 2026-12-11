@@ -12,6 +12,7 @@ import sys
 import textwrap
 from pathlib import Path
 
+import numpy as np
 import pytest
 from astropy.time import Time
 from conftest import make_notice, make_skymap_bytes
@@ -24,6 +25,43 @@ from decam_chatterbox.strategy.onering import (
     run_onering_plans,
     visit_seconds,
 )
+
+MAGS_SOURCE = """
+    import numpy as np
+
+    class observed:
+        def __init__(self, ra, dec, values, mjd, doMaps=False, verbose=False):
+            self.verbose = verbose
+            self.degToRad = 0.0174532925199
+            self.ra = ra * self.degToRad
+            self.dec = dec * self.degToRad
+            self.lat = -30.17 * self.degToRad
+            self.lst = 1.5
+            self.ha, self.zd = self.equatorialToObservational(self.ra, self.dec, self.lst, self.lat)
+
+        def equatorialToObservational(self, ra, dec, lst, latitude):
+            if self.verbose:
+                print("\\t LST to HA,zenith distance")
+        #Elise's addition to help handling single hexes
+            try:
+                if len(self.ra) > 1:
+                    ha = lst - ra
+                    zd = self.zenithDistance(ha, dec, latitude)
+                    ix = np.nonzero(ha > 180.*2*np.pi/360.)
+                    ha[ix] = ha[ix] - 360*2*np.pi/360.
+                    return ha, zd
+
+            except:
+                ha = lst - self.ra
+                zd = self.zenithDistance(ha, dec, latitude)
+                return ha, zd
+
+        def zenithDistance(self, ha, dec, latitude):
+            degToRad = 2.*np.pi/360.
+            sinAltRad = np.sin(latitude)*np.sin(dec) + np.cos(latitude)*np.cos(dec)*np.cos(ha)
+            altRad = np.arcsin(sinAltRad)
+            return 90*degToRad - altRad
+"""
 
 FAKE_MODULES = {
     "hp2np.py": """
@@ -66,6 +104,10 @@ FAKE_MODULES = {
                 if self.dither == [0.0, 0.0]:
                     self.dither = [0.06389, 0.287436]
     """,
+    # Main-Injector's mags.observed, cut down to the hour-angle step, whose
+    # equatorialToObservational is copied verbatim: it returns None for an
+    # array of exactly one hex.
+    "mags.py": MAGS_SOURCE,
     # Just enough of run_or's behaviour: every hex once, a dithered second
     # pass of each hex whose dither observe_hex moved, times printed in
     # order, the JSON written, and a post to the DESGW API at the end.
@@ -76,6 +118,7 @@ FAKE_MODULES = {
         import hex_object
         import hexalate
         import jsonMaker
+        import mags
         import desgw_db_writer.api as DESGWApi
 
         def run_or(skymap, outer, inner, flt, exp_inner, exp_outer, mjd, detP, creationTime, alertNum,
@@ -84,6 +127,9 @@ FAKE_MODULES = {
             with open("called.json", "w") as f:
                 json.dump({"outer": outer, "inner": inner, "flt": flt, "exp": exp_inner}, f)
             ra_c, dec_c, _ = hexalate.getHexCenters(hexFile)
+            # As get_hexinfo does for the inner region, here a single hex --
+            # what a well-localized event gives.
+            mags.observed(ra_c[:1], dec_c[:1], None, mjd)
             ra, dec, filt, second = [], [], [], []
             t = mjd + 0.5
             for r, d in zip(ra_c, dec_c):
@@ -262,3 +308,40 @@ def compact_strategy_config(config):
     notice = make_notice(skymap_bytes=make_skymap_bytes(ra=60.0, dec=-40.0, radius_deg=2.5, nside=64))
     trigger = decode_notice(notice, skymap_dir=Path(config.paths.work_dir) / "skymaps")
     return config, trigger
+
+
+def test_single_hex_patch_matches_main_injector_and_fixes_one_hex(tmp_path):
+    """The replacement equatorialToObservational gives Main-Injector's
+    answers where Main-Injector gives one, and an answer for one hex."""
+    import importlib.util
+
+    from decam_chatterbox.strategy.onering import RUNNER
+
+    (tmp_path / "mags.py").write_text(textwrap.dedent(MAGS_SOURCE))
+    sys.path.insert(0, str(tmp_path))
+    try:
+        sys.modules.pop("mags", None)
+        import mags
+
+        original = mags.observed.equatorialToObservational
+        scalar = mags.observed(120.0, -20.0, None, 0.0)
+        many = mags.observed(np.array([10.0, 200.0, 330.0]), np.array([-20.0, -40.0, 5.0]), None, 0.0)
+        with pytest.raises(TypeError, match="cannot unpack non-iterable NoneType"):
+            mags.observed(np.array([120.0]), np.array([-20.0]), None, 0.0)
+
+        spec = importlib.util.spec_from_file_location("onering_runner", RUNNER)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        runner._patch_single_hex(mags)
+        assert mags.observed.equatorialToObservational is not original
+
+        for before in (scalar, many):
+            after = mags.observed(np.degrees(before.ra), np.degrees(before.dec), None, 0.0)
+            np.testing.assert_allclose(after.ha, before.ha)
+            np.testing.assert_allclose(after.zd, before.zd)
+        one = mags.observed(np.array([120.0]), np.array([-20.0]), None, 0.0)
+        np.testing.assert_allclose(one.zd, scalar.zd)
+        assert np.shape(one.ha) == (1,)
+    finally:
+        sys.path.remove(str(tmp_path))
+        sys.modules.pop("mags", None)
