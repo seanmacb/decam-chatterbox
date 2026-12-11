@@ -22,6 +22,7 @@ from decam_chatterbox.ingest.decode import decode_notice
 from decam_chatterbox.strategy.onering import (
     expand_exposures,
     plan_configurations,
+    plan_duration,
     run_onering_plans,
     visit_seconds,
 )
@@ -224,7 +225,29 @@ def test_plan_configurations_cross_bands_and_passes():
 def test_visit_seconds_counts_overheads_between_bands_only():
     cfg = OneRingConfig()
     assert visit_seconds(1, cfg) == 90.0
-    assert visit_seconds(4, cfg) == pytest.approx(4 * 90 + 3 * 28.6)
+    assert visit_seconds(4, cfg) == pytest.approx(4 * 90 + 3 * 30.6)
+
+
+def test_plan_duration_adds_filter_changes_and_slews():
+    cfg = OneRingConfig()  # 10 s per filter change, 17 s per 2 deg
+    visits = [
+        {"ra": 60.0, "dec": 0.0, "hex_ra": 60.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.0},
+        {"ra": 62.0, "dec": 0.0, "hex_ra": 62.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.1},
+        {"ra": 359.0, "dec": 0.0, "hex_ra": 359.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.2},
+        {"ra": 1.0, "dec": 0.0, "hex_ra": 1.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.3},
+    ]
+    exposures = expand_exposures(visits, "gr", cfg, "S1")  # g r | r g | g r | r g
+    d = plan_duration(exposures, cfg)
+    assert d["exposure_s"] == 8 * 90
+    # Band changes within each visit only: the order alternates, so the
+    # first band of a visit is the last of the one before.
+    assert d["n_filter_changes"] == 4 and d["filter_s"] == 40.0
+    # 2 deg, then 63 deg, then 2 deg across RA 0 -- not 358.
+    assert d["n_slews"] == 3
+    assert d["slew_deg"] == pytest.approx(67.0)
+    assert d["slew_s"] == pytest.approx(67.0 * 17.0 / 2.0)
+    assert d["total_s"] == pytest.approx(720 + 40 + 67.0 * 8.5)
+    assert plan_duration([], cfg)["total_s"] == 0.0
 
 
 def test_expand_exposures_alternates_band_order_and_wraps_ra():

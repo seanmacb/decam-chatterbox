@@ -288,7 +288,7 @@ def _plan_start(trigger: Trigger):
 
 def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
     """Stage 4: airmass of each plan's pointings over the next nights."""
-    from ..astro.airmass import airmass_track, best_times
+    from ..astro.airmass import airmass_track, best_times, best_windows
     from ..plots.airmass import plot_airmass
     from ..slackbot.blocks import build_airmass_blocks
 
@@ -300,25 +300,31 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
         for ra, dec, p in zip(plan.ra_deg, plan.dec_deg, plan.added_prob)
     }
 
-    # (name, pointings, window) for each plan; all of gwemopt's pointings
-    # when OneRing produced none, so the timing is never missing altogether.
+    # (name, pointings, OneRing's window, T_tot) for each plan; all of
+    # gwemopt's pointings when OneRing produced none, so the timing is never
+    # missing altogether (without a plan there is no T_tot to schedule).
     targets = []
     for result in report.plans:
         if result.ok:
             fields = sorted({(round(v["hex_ra"] % 360.0, 4), round(v["hex_dec"], 4)) for v in result.visits})
-            targets.append((result.name, fields, result.window))
+            targets.append((result.name, fields, result.window, result.total_s))
     if not targets:
-        targets.append(("all pointings", sorted(weight_of), None))
+        targets.append(("all pointings", sorted(weight_of), None, None))
 
+    sun_limit = config.dark_hours.sun_alt_limit_deg
     plots, rows = [], []
-    for name, fields, window in targets:
+    for name, fields, window, total_s in targets:
         ra = [f[0] for f in fields]
         dec = [f[1] for f in fields]
         weights = [weight_of.get(f, 0.0) for f in fields]
         try:
             track = airmass_track(ra, dec, start, days=days, weights=weights)
-            best = best_times(track, config.dark_hours.sun_alt_limit_deg)
-            rows.append((name, [(track.times[i], value) for i, value in best]))
+            windows = best_windows(track, total_s, sun_limit) if total_s else None
+            if windows is not None:
+                nights = [(w["start"], w["end"], w["mean"]) for w in windows]
+            else:
+                nights = [(track.times[i], None, value) for i, value in best_times(track, sun_limit)]
+            rows.append({"name": name, "total_s": total_s, "nights": nights})
             safe = name.replace(" ", "_")
             plots.append(
                 plot_airmass(
@@ -327,10 +333,12 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
                     title=(
                         f"{trigger.superevent_id} {name}: airmass of {len(fields)} DECam pointings "
                         f"from CTIO, next {days:g} days"
+                        + (f"; T_tot {total_s / 3600.0:.2f} h" if total_s else "")
                     ),
                     airmass_limit=config.dark_hours.airmass_limit,
                     sun_alt_limit_deg=config.dark_hours.sun_alt_limit_deg,
                     plan_window=window,
+                    windows=windows,
                 )
             )
         except Exception as exc:

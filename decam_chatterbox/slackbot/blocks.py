@@ -714,15 +714,17 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
         f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg."
     ]
     if ok:
-        header = f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'P(loc)':>6}  window (UTC)"
+        header = (
+            f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'T_tot':>5} {'P(loc)':>6}  window (UTC)"
+        )
         rows = [header]
         for r in ok:
             window = r.window
             span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
             prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
-            rows.append(
-                f"{r.name:<12} {r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {prob:>6}  {span}"
-            )
+            total = f"{r.total_s / 3600.0:5.2f}" if r.total_s else f"{'--':>5}"
+            counts = f"{r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {total}"
+            rows.append(f"{r.name:<12} {counts} {prob:>6}  {span}")
         lines.append("```" + "\n".join(rows) + "```")
         capped = {
             round(r.prob_outer, 3)
@@ -741,7 +743,8 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     blocks.append(
         _context(
             "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
-            f"time. One CTIO JSON per plan, plus strategies.json, saved to `{out_dir}`. Animated GIFs follow."
+            "time; T_tot (hours) adds filter changes and slews. One CTIO JSON per plan, plus "
+            f"strategies.json, saved to `{out_dir}`. Animated GIFs follow."
         )
     )
     return blocks
@@ -756,9 +759,11 @@ def build_airmass_blocks(
     ----------
     trigger : `Trigger`
         The notice the plans are for.
-    rows : `list` [`tuple`]
-        Per plan: its name, and a list with, per night, the time
-        (`~astropy.time.Time`) of lowest median airmass and that airmass.
+    rows : `list` [`dict`]
+        Per plan: ``name``; ``total_s``, its total observing time T_tot (or
+        None without a OneRing plan); and ``nights``, per night a tuple of
+        start (`~astropy.time.Time`), end (or None for a single best
+        instant) and the median airmass (mean over the window).
     days : `float`
         Length of the window plotted.
     sun_alt_limit_deg : `float`
@@ -768,21 +773,34 @@ def build_airmass_blocks(
     -------
     blocks : `list` [`dict`]
     """
+    scheduled = any(row["total_s"] for row in rows)
+    what = (
+        "best time each night to observe each whole plan (the window of length T_tot with the lowest "
+        "mean median airmass of its pointings"
+        if scheduled
+        else "best time each night (lowest median airmass of the pointings"
+    )
     lines = [
-        f":clock3: *Airmass from CTIO for {trigger.superevent_id}*, next {days:g} days: best time each night "
-        f"(lowest median airmass of the plan's pointings, Sun below {sun_alt_limit_deg:g} deg)."
+        f":clock3: *Airmass from CTIO for {trigger.superevent_id}*, next {days:g} days: {what}, "
+        f"Sun below {sun_alt_limit_deg:g} deg)."
     ]
     table = []
-    for name, nights in rows:
-        cells = [f"{when.utc.strftime('%m-%d %H:%M')} X={value:.2f}" for when, value in nights] or [
-            "not observable"
-        ]
-        table.append(f"{name:<12} " + "  |  ".join(cells))
+    for row in rows:
+        cells = []
+        for start, end, value in row["nights"]:
+            span = start.utc.strftime("%m-%d %H:%M") + (f"-{end.utc.strftime('%H:%M')}" if end else "")
+            cells.append(f"{span} X={value:.2f}")
+        total = f"T={row['total_s'] / 3600.0:4.2f}h " if row["total_s"] else ""
+        table.append(f"{row['name']:<12} {total}" + ("  |  ".join(cells) or "not observable"))
     lines.append("```" + "\n".join(table) + "```")
     blocks = [_section("\n".join(lines))]
-    blocks.append(
-        _context("Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan.")
-    )
+    note = "Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan."
+    if scheduled:
+        note += (
+            " T_tot = exposure time + filter changes + slews, from each plan's observing script "
+            "(onering.filter_change_s per change, onering.slew_s per onering.slew_deg)."
+        )
+    blocks.append(_context(note))
     return blocks
 
 

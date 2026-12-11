@@ -300,10 +300,24 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
 each plan, the airmass of its pointings from CTIO over the next
 `strategy.airmass_days` days (default 3): the probability-weighted median and
 10-90% spread, nights shaded (Sun below -12 and -18 deg), the airmass limit,
-OneRing's own planned window, and a marker at the lowest median airmass in
-each night with its time in UTC and Chile local time. The same best times are
-listed in the message as a table. Without OneRing, one plot covers all of
-gwemopt's pointings.
+and OneRing's own planned window. It also marks the best time each night to
+take the whole plan, with its times in UTC and Chile local time. That is the
+window of the plan's total observing time with the lowest mean median airmass,
+inside the night and with the pointings up throughout. The total time is
+
+    T_tot = t_exp,tot + t_filt,tot + t_slew,tot
+
+It is worked out from the plan's observing script:
+
+- `t_exp,tot` is every exposure's time.
+- `t_filt,tot` is `onering.filter_change_s` (10 s) for each change of band.
+- `t_slew,tot` is `onering.slew_s` (17 s) for each `onering.slew_deg` (2 deg)
+  of telescope motion between exposures.
+
+The plans table gives T_tot beside the open-shutter hours. The best windows
+are listed in the message as a table. Without OneRing there is no T_tot, so
+one plot covers all of gwemopt's pointings and marks the lowest median airmass
+each night instead.
 
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra

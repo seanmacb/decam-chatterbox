@@ -234,7 +234,12 @@ onering:
   prob_outer: 0.9                # capped at what the gwemopt pointings cover
   resolution: 64
   readout_s: 20.6
-  filter_change_s: 8.0
+  filter_change_s: 10.0          # one filter change
+  # Slews take slew_s seconds per slew_deg degrees. With the exposures and
+  # filter changes these give each plan's total time, T_tot, used to find
+  # the best time each night to start it.
+  slew_s: 17.0
+  slew_deg: 2.0
   propid: "propid"
   program: "des gw"
   max_workers: 4

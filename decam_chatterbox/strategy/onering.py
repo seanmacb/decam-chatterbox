@@ -41,6 +41,7 @@ __all__ = [
     "plan_configurations",
     "visit_seconds",
     "expand_exposures",
+    "plan_duration",
     "write_flat_skymap",
     "run_onering",
     "run_onering_plans",
@@ -82,6 +83,8 @@ class OneRingResult:
     #: The outer probability level actually used (capped at prob_in_hexes).
     prob_outer: float | None = None
     error: str | None = None
+    #: Total observing time and its parts; see `plan_duration`.
+    duration: dict = field(default_factory=dict)
     json_path: Path | None = None
     log_path: Path | None = None
     gif_path: Path | None = None
@@ -105,6 +108,11 @@ class OneRingResult:
         return sum(e["expTime"] for e in self.exposures) / 3600.0
 
     @property
+    def total_s(self) -> float | None:
+        """T_tot: exposures, filter changes and slews, seconds."""
+        return self.duration.get("total_s")
+
+    @property
     def window(self) -> tuple[Time, Time] | None:
         """First and last visit start times."""
         mjds = [v["mjd"] for v in self.visits if v.get("mjd") is not None]
@@ -122,6 +130,7 @@ class OneRingResult:
             "n_visits": len(self.visits),
             "n_exposures": len(self.exposures),
             "open_shutter_hours": self.hours,
+            "duration": self.duration,
             "local_prob": self.local_prob,
             "prob_in_hexes": self.prob_in_hexes,
             "prob_outer_used": self.prob_outer,
@@ -204,6 +213,50 @@ def expand_exposures(
                 }
             )
     return exposures
+
+
+def plan_duration(exposures: list[dict], config: OneRingConfig) -> dict:
+    """Total time to observe a plan: T_tot = t_exp + t_filt + t_slew.
+
+    Parameters
+    ----------
+    exposures : `list` [`dict`]
+        The plan's exposures in observing order (CTIO JSON records).
+    config : `OneRingConfig`
+        ``filter_change_s`` per change of band between consecutive
+        exposures, and ``slew_s`` per ``slew_deg`` of telescope motion
+        between consecutive exposures (pro rata: dithers are short slews;
+        the bands at one pointing need none).
+
+    Returns
+    -------
+    duration : `dict`
+        ``exposure_s``, ``filter_s``, ``slew_s`` and their sum ``total_s``,
+        with ``n_filter_changes``, ``n_slews`` and ``slew_deg``.
+    """
+    exposure_s = float(sum(e["expTime"] for e in exposures))
+    n_filter = sum(a["filter"] != b["filter"] for a, b in zip(exposures, exposures[1:]))
+    if len(exposures) > 1:
+        ra = np.radians([float(e["RA"]) for e in exposures])
+        dec = np.radians([float(e["dec"]) for e in exposures])
+        hav = (
+            np.sin(np.diff(dec) / 2) ** 2 + np.cos(dec[:-1]) * np.cos(dec[1:]) * np.sin(np.diff(ra) / 2) ** 2
+        )
+        moves = np.degrees(2 * np.arcsin(np.sqrt(np.clip(hav, 0.0, 1.0))))
+        moves = moves[moves > 1e-6]
+    else:
+        moves = np.zeros(0)
+    filter_s = n_filter * float(config.filter_change_s)
+    slew_s = float(moves.sum()) * float(config.slew_s) / float(config.slew_deg)
+    return {
+        "exposure_s": exposure_s,
+        "filter_s": filter_s,
+        "slew_s": slew_s,
+        "total_s": exposure_s + filter_s + slew_s,
+        "n_filter_changes": int(n_filter),
+        "n_slews": int(moves.size),
+        "slew_deg": float(moves.sum()),
+    }
 
 
 def write_flat_skymap(trigger: Trigger, path: Path) -> Path:
@@ -314,6 +367,7 @@ def run_onering(
         if not result.visits:
             raise RuntimeError("OneRing scheduled no visits (nothing observable tonight?)")
         result.exposures = expand_exposures(result.visits, configuration.bands, config, trigger.superevent_id)
+        result.duration = plan_duration(result.exposures, config)
         result.json_path = out_dir / f"{trigger.superevent_id}_{configuration.name}.json"
         result.json_path.write_text(json.dumps(result.exposures, indent=1))
     except subprocess.TimeoutExpired:
