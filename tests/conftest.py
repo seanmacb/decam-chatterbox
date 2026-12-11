@@ -164,4 +164,6 @@ def config(tmp_path):
     # The strategy has tests of its own; everywhere else it would only add
     # gwemopt's runtime to every high-priority notice.
     cfg.strategy.enabled = False
+    # Tens of seconds of rendering; the tests that want it say so.
+    cfg.airmass_animation.enabled = False
     return cfg

@@ -14,7 +14,7 @@ proposes DECam pointings for it (see [Observing strategy](#observing-strategy)).
 ## What it posts
 
 **One message per notice** (typically a few seconds, dominated by rendering
-the dark-hours plot):
+the dark-hours plot), plus an animation in its thread (see below):
 
 - **What the notice says**: alert type (`PRELIMINARY`/`INITIAL`/`UPDATE`/
   `RETRACTION`/`EARLYWARNING`), FAR and significance, CBC classification
@@ -31,14 +31,29 @@ the dark-hours plot):
   the -12 deg and -18 deg crossings, moonrise/moonset, illumination, and the
   Moon's separation from the localization centroid. In UTC and Chile local
   time.
+- **When the field is visible**: the window during the night in which the
+  localization is above the airmass limit, in UTC with Chile local beside it.
+  Given for the most probable position (with when it is highest), for *any
+  part* of the 90% credible region, and for *most of it* (over half its
+  probability), plus the moment the largest share is up. A window cut off by
+  the Sun crossing -12 deg rather than by the field setting is marked
+  `(dusk)` or `(dawn)`, since "until 09:24" means something else when that is
+  just the end of the night. It uses the dark-hours map's own limits and the
+  same altitude calculation, so the hours there and the times here cannot
+  disagree. Only the credible region counts: the faint probability a real
+  skymap has across the rest of the sky does not make a field "visible".
 - **Weather and site links** for Cerro Tololo.
 - **Localization contour over accessible dark hours**: a full-sky map coloured
   by hours per pixel with airmass < 2 while the Sun is below -12 deg, with the
-  localization drawn on top -- both the plain fraction of the region that is
-  ever accessible and the *probability-weighted* mean accessible time are
-  reported, because they can disagree: a region can be half accessible by area
-  while almost none of its probability ever rises (a real, if unlucky,
-  example is in `tests/data/samples` -- see below).
+  localization drawn on top.
+- **What DECam can reach inside the 90% localization tonight**, separately
+  as **probability** and as **area** (% and deg^2): the share of the region
+  that reaches airmass < 2 at any point during the night, plus the max, mean
+  and probability-weighted mean accessible hours there. Both are reported
+  because neither implies the other: a region can be half accessible by area
+  while almost none of its probability ever rises, or the reverse (a real, if
+  unlucky, example is in `tests/data/samples` -- see below). See
+  [Coverage of the credible region](#coverage-of-the-credible-region).
 - **A chirp-mass line**, best-effort from GraceDB: the one number in this
   message the notice schema has no field for.
 - **A high-priority triage badge**, when `PriorityConfig`'s thresholds on FAR,
@@ -48,6 +63,24 @@ the dark-hours plot):
   alert still reaches `slack.channel` -- it only adds the badge, gates
   `slack.mention`, and controls an additional cross-post to
   `slack.urgent_channel`. See [Priority triage](#priority-triage).
+
+**In the alert's thread, a little later** (tens of seconds): **an animated
+airmass map of night zero**. Each frame is the airmass of the whole sky at
+CTIO at one moment of the first night (Sun below -12 deg), with the
+localization contours and the most probable position over it; a compact
+localization also gets a zoomed panel beside the all-sky one. Anything above
+airmass 3.8, or below the horizon, is masked to NaN and drawn grey rather than
+coloured, so a field on the horizon cannot be mistaken for one that is merely
+a little worse. Each frame's title gives the time and the airmass of the most
+probable position. It uses the same altitude calculation as the dark-hours
+map and the visibility windows, so all three agree. Rendering a night takes
+tens of seconds, which the first post cannot afford, so it runs on a
+background thread and never delays an alert; it is a GIF because Slack plays
+those inline and no video encoder has to be installed. It is posted once,
+under the main-channel message -- not again under a high-priority
+cross-post. Switch it off with `airmass_animation.enabled: false`, or for one
+run with `--no-animation`. `replay --dry-run` posts nothing and so renders
+nothing.
 
 **And if decam-chatterbox itself fails, it says so in the channel.** An alert
 nobody hears about is indistinguishable from no alert at all, so a decode
@@ -251,6 +284,13 @@ itself fails (which already posts as a failure -- see
 heartbeat, so the channel can tell "stopped on purpose" from "crashed" or
 "hung" without cross-referencing a log.
 
+**An airmass animation still rendering at shutdown is given a bounded time to
+finish** (`airmass_animation.shutdown_wait_s`, 30 s by default), after the
+stop post has gone out, since it runs on a thread that dies with the process.
+Anything still running after that is abandoned and logged; a further Ctrl-C
+abandons the wait at once. Keep the wait below the service manager's stop
+timeout -- the `TimeoutStopSec=60` below leaves room for it.
+
 Nothing can catch `SIGKILL` (`kill -9`), which is also what a service manager
 sends when a stop takes longer than its timeout, or what the kernel's
 out-of-memory killer sends. A missing stop post together with a stopped
@@ -368,8 +408,10 @@ decam_chatterbox/
   models.py       Trigger, Localization, Geometry, ExternalCoincidence, GwEnrichment
   ingest/         notice decoding (JSON + Avro), transports (SCIMMA, files, replay),
                   the optional GraceDB chirp-mass lookup
-  astro/          skymap credible regions, the CTIO almanac, accessible dark hours
-  plots/          dark-hours map with the localization contour drawn on it
+  astro/          skymap credible regions, the CTIO almanac, accessible dark hours,
+                  when the field is visible
+  plots/          dark-hours map with the localization contour drawn on it, and the
+                  animated airmass map of night zero
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
   strategy/       observing strategy for a triggered event: gwemopt pointings,
                   ordered with OneRing (onering_runner.py runs in Main-Injector's env)
@@ -392,8 +434,18 @@ No network access required: notices are built programmatically at a small
 `ligo.skymap.io`, so the suite exercises the real decode path rather than a
 hand-rolled substitute. Notable checks:
 
+- The airmass animation's sky airmass is checked against astropy's `AltAz` at
+  CTIO; it is a looping GIF with a frame per time step whose frames actually
+  change; it is posted once, threaded under the main-channel message rather
+  than the urgent cross-post; and `serve` joins it before exiting rather than
+  dropping it.
 - The vectorized dark-hours altitude approximation is checked against
   astropy's own full `AltAz` transform at a handful of pixel/time pairs.
+- The visibility windows are checked against astropy's `AltAz` at CTIO: the
+  rising edge sits on the altitude limit, the highest altitude matches, and
+  the window length agrees with the dark-hours map's hours for the same
+  pixel. Probability in a skymap's tails does not make a field visible; only
+  its credible region counts.
 - A notice's `skymap` field arrives as raw bytes over SCIMMA (Avro) and
   base64-encoded text over GCN (JSON) -- both are decoded to the same
   localization.
@@ -405,15 +457,41 @@ hand-rolled substitute. Notable checks:
   message.
 - `superevent_id` prefixes `S`/`M`/`T` are asserted to map to `is_real`
   correctly, since that is what routes a notice to the test channel.
+- Accessible probability and area within the credible region agree exactly
+  when the weight inside it is uniform, and probability exceeds area when only
+  the peak is accessible. Probability in the tails outside the region never
+  counts, even on a map with probability in every pixel.
 
 `tests/data/samples/MS181101ab-preliminary.json` (fetched with
 `scripts/fetch_samples.py`, not committed) is worth a look once downloaded:
 its localization -- a real, if antiquated, two-detector BAYESTAR
-skymap -- sits almost entirely in the part of the sky that never clears
-CTIO's airmass limit that night, so `replay --dry-run` on it prints a
-`mean` accessible time and a `probability-weighted mean` that disagree by
-four orders of magnitude. That gap is exactly the reason both numbers are
-reported rather than one.
+skymap -- has its 90% region (about 31 deg^2) entirely in the part of the sky
+that never clears CTIO's airmass limit that night, so `replay --dry-run` on
+it reports 0% of the region's probability and 0% of its area as accessible.
+Its faint tails, though, cover most of the sky, much of which *is*
+accessible: counting every pixel with any probability, as an earlier version
+did, turned that into a large accessible "region" and a mean accessible time
+four orders of magnitude above the probability-weighted one. That is why
+every number in the post is measured over the credible region only.
+
+### Coverage of the credible region
+
+The region is `astro.skymap.localization_region` -- the same 90% region the
+plot's contour draws -- measured at the localization's own resolution
+(nside 512), with the coarser dark-hours map's pixels replicated into it, so
+the area is not quantized by the dark-hours map's ~0.84 deg^2 pixels. Two
+separate fractions of it are reported:
+
+- **probability** -- the region's probability on pixels with any accessible
+  dark time, divided by the probability the region holds. A fully accessible
+  region reads 100%, not 90%; the post also states what the region actually
+  holds (just above 90%, since it is built from whole pixels).
+- **area** -- the same pixels counted with uniform weight, so exactly the
+  fraction of the region's *sky*, quoted in deg^2 as well.
+
+They agree exactly when the probability is uniform across the region, and
+disagree otherwise: an accessible peak buys more probability than area, and
+an accessible fringe more area than probability.
 
 ## Known limitations
 
