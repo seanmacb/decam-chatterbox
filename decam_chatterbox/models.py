@@ -19,6 +19,7 @@ __all__ = [
     "Localization",
     "Geometry",
     "ExternalCoincidence",
+    "ChirpMassBins",
     "GwEnrichment",
     "Trigger",
 ]
@@ -94,6 +95,52 @@ class ExternalCoincidence:
 
 
 @dataclass
+class ChirpMassBins:
+    """Binned source-frame chirp-mass probabilities, as LVK publishes them.
+
+    Carried in the notice as ``event.mchirp_source`` (LVK user guide v31
+    onward) and, for significant events, uploaded to GraceDB as
+    ``mchirp_source.json`` / ``mchirp_source_PE.json`` with the same content.
+    Bin ``i`` covers ``bin_edges[i] <= Mc < bin_edges[i + 1]``. The
+    probabilities assume the event is astrophysical.
+    """
+
+    bin_edges: list[float]
+    probabilities: list[float]
+
+    def __post_init__(self) -> None:
+        if len(self.bin_edges) != len(self.probabilities) + 1:
+            raise ValueError(
+                f"{len(self.bin_edges)} bin edges for {len(self.probabilities)} probabilities; "
+                "expected one more edge than probability"
+            )
+
+    @property
+    def normalized(self) -> np.ndarray:
+        probs = np.clip(np.asarray(self.probabilities, dtype=float), 0.0, None)
+        total = probs.sum()
+        return probs / total if total > 0 else probs
+
+    @property
+    def median(self) -> float | None:
+        """Centre of the bin holding the median, in Msun."""
+        probs = self.normalized
+        if probs.sum() <= 0:
+            return None
+        edges = np.asarray(self.bin_edges, dtype=float)
+        centers = 0.5 * (edges[:-1] + edges[1:])
+        # searchsorted rather than interpolation: the distribution is often a
+        # single populated bin, which makes interpolation ill-defined.
+        index = min(int(np.searchsorted(np.cumsum(probs), 0.5)), centers.size - 1)
+        return float(centers[index])
+
+    def prob_at_least(self, mass: float) -> float:
+        """P(Mc >= mass), counting whole bins whose lower edge is >= mass."""
+        edges = np.asarray(self.bin_edges, dtype=float)
+        return float(self.normalized[edges[:-1] >= mass].sum())
+
+
+@dataclass
 class GwEnrichment:
     """Optional supplement fetched from GraceDB: the binned chirp mass.
 
@@ -108,6 +155,10 @@ class GwEnrichment:
     chirp_mass_median: float | None = None
     #: P(chirp mass > 44 Msun), a common early cut for BBH follow-up interest.
     chirp_mass_prob_above_44: float | None = None
+    #: The bins the two numbers above summarize, for the chirp-mass plot.
+    bins: ChirpMassBins | None = None
+    #: Where they came from: ``"notice"`` or ``"GraceDB"``.
+    source: str = ""
     #: Populated when enrichment was attempted and failed, for the Slack note.
     error: str | None = None
 
@@ -136,6 +187,9 @@ class Trigger:
     duration_s: float | None = None
     central_frequency_hz: float | None = None
     external_coinc: ExternalCoincidence | None = None
+    #: ``event.mchirp_source``: binned source-frame chirp mass. Absent from
+    #: older notices, retractions, and Burst events outside cWB-BBH.
+    mchirp_source: ChirpMassBins | None = None
 
     # --- derived from the embedded skymap, when present ---
     localization: Localization | None = None

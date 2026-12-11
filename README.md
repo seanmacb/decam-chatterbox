@@ -50,6 +50,11 @@ the dark-hours plot), plus an animation in its thread (see below):
   reported, because they can disagree: a region can be half accessible by area
   while almost none of its probability ever rises (a real, if unlucky,
   example is in `tests/data/samples` -- see below).
+- **The binned source-frame chirp mass**: a line with the median and
+  P(>44 Msun), and a bar chart of every bin attached to the post (so it is in
+  the channel before any observing strategy). Read from the notice's
+  `event.mchirp_source` field (LVK user guide v31 onward); for older notices
+  without it, fetched best-effort from GraceDB's `mchirp_source.json`.
 - **Existing DECam template coverage**: one panel per band (g, r, i, z) with
   the CCDs of every pre-event DECam exposure from an exposure list
   (`templates.catalog_path`, DELVE DR3's by default) drawn over the 50% and
@@ -59,8 +64,6 @@ the dark-hours plot), plus an animation in its thread (see below):
   event" is by night: an exposure counts only if its `nite` is earlier than
   the night of the event at CTIO, since the list has no exposure times. A
   missing list skips this with a warning.
-- **A chirp-mass line**, best-effort from GraceDB: the one number in this
-  message the notice schema has no field for.
 - **A high-priority triage badge**, when `PriorityConfig`'s thresholds on FAR,
   90% area and NS-classification probability are all met, with the measured
   value and threshold for each one spelled out underneath rather than left as
@@ -511,10 +514,9 @@ distance line rather than showing a stale or default value.
 divides the 90% area by DECam's nominal 3.0 deg^2 field of view (Flaugher et
 al. 2015). The actual tiling, when a strategy is run, is in the thread.
 
-**GraceDB enrichment adds one number, not the whole event.** Unlike
-chatterbox's Rubin-side enrichment -- which has to recover the entire
-localization, distance, FAR and classification from GraceDB, because the
-producer's own record carries none of them -- every one of those fields is
-already on the notice here. `enrich.gracedb` fetches only the binned
-chirp-mass estimate, and failure (no publication for this event, a GraceDB
-outage, `ligo-gracedb` not installed) drops just that one line.
+**GraceDB enrichment is only a fallback for the chirp mass.** Current notices
+carry it as `event.mchirp_source`, which is used directly with no network
+call (even with `enrich.gracedb: false`). For an older notice without it,
+`enrich.gracedb` fetches only the binned chirp-mass estimate, and failure (no
+publication for this event, a GraceDB outage, `ligo-gracedb` not installed)
+drops just the chirp-mass line and plot.

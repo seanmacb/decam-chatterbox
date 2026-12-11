@@ -65,6 +65,7 @@ def make_notice(
     skymap_bytes: bytes | None = None,
     skymap_encoding: str = "base64",
     external_coinc: dict | None = None,
+    mchirp_source: dict | None = None,
 ) -> dict:
     """Build a notice matching the IGWN alert schema.
 
@@ -94,6 +95,8 @@ def make_notice(
         "duration": None,
         "central_frequency": None,
     }
+    if mchirp_source is not None:
+        event["mchirp_source"] = mchirp_source
     if skymap_bytes is not None:
         if skymap_encoding == "base64":
             event["skymap"] = base64.b64encode(skymap_bytes).decode()

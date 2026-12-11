@@ -198,6 +198,8 @@ def _significance_blocks(trigger: Trigger) -> list[dict[str, Any]]:
         chirp = f"median chirp mass {enrichment.chirp_mass_median:.2f} Msun"
         if enrichment.chirp_mass_prob_above_44 is not None:
             chirp += f", P(>44 Msun) {enrichment.chirp_mass_prob_above_44:.0%}"
+        if enrichment.source:
+            chirp += f" _(from the {'alert' if enrichment.source == 'notice' else enrichment.source})_"
         detail.append(chirp)
     elif enrichment is not None and enrichment.error:
         detail.append(f"_chirp mass unavailable ({enrichment.error})_")
