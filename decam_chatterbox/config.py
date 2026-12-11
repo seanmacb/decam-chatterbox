@@ -335,6 +335,9 @@ class StrategyConfig:
     #: over the next `airmass_days` days, with the best time each night.
     airmass_plots: bool = True
     airmass_days: float = 3.0
+    #: The best window each night to take a whole plan must have the Sun
+    #: below this throughout (astronomical twilight by default).
+    window_sun_alt_deg: float = -18.0
 
 
 @dataclass

@@ -303,7 +303,8 @@ each plan, the airmass of its pointings from CTIO over the next
 and OneRing's own planned window. It also marks the best time each night to
 take the whole plan, with its times in UTC and Chile local time. That is the
 window of the plan's total observing time with the lowest mean median airmass,
-inside the night and with the pointings up throughout. The total time is
+with the Sun below `strategy.window_sun_alt_deg` (-18 deg, astronomical
+twilight) and the pointings up throughout. The total time is
 
     T_tot = t_exp,tot + t_filt,tot + t_slew,tot
 

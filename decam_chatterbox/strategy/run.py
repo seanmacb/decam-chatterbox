@@ -312,6 +312,7 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
         targets.append(("all pointings", sorted(weight_of), None, None))
 
     sun_limit = config.dark_hours.sun_alt_limit_deg
+    window_sun = config.strategy.window_sun_alt_deg
     plots, rows = [], []
     for name, fields, window, total_s in targets:
         ra = [f[0] for f in fields]
@@ -319,7 +320,7 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
         weights = [weight_of.get(f, 0.0) for f in fields]
         try:
             track = airmass_track(ra, dec, start, days=days, weights=weights)
-            windows = best_windows(track, total_s, sun_limit) if total_s else None
+            windows = best_windows(track, total_s, window_sun) if total_s else None
             if windows is not None:
                 nights = [(w["start"], w["end"], w["mean"]) for w in windows]
             else:
@@ -339,6 +340,7 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
                     sun_alt_limit_deg=config.dark_hours.sun_alt_limit_deg,
                     plan_window=window,
                     windows=windows,
+                    window_sun_alt_deg=window_sun,
                 )
             )
         except Exception as exc:
@@ -347,7 +349,8 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
     report.plots.extend(plots)
     if not rows:
         return
-    blocks = build_airmass_blocks(trigger, rows, days, config.dark_hours.sun_alt_limit_deg)
+    scheduled = any(row["total_s"] for row in rows)
+    blocks = build_airmass_blocks(trigger, rows, days, window_sun if scheduled else sun_limit)
     _post(
         poster,
         report,
