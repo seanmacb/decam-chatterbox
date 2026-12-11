@@ -214,6 +214,9 @@ strategy:
   # dark_hours.sun_alt_limit_deg.
   airmass_plots: true
   airmass_days: 3
+  # The best window each night to take a whole plan (lowest mean airmass over
+  # its total time, T_tot) must have the Sun below this throughout.
+  window_sun_alt_deg: -18.0
 
 onering:
   # Order the strategy's pointings with Main-Injector's OneRing, once per

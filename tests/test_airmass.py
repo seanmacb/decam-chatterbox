@@ -103,3 +103,14 @@ def test_plot_airmass_draws_windows(tmp_path):
     windows = best_windows(track, duration_s=3600.0)
     path = plot_airmass(track, tmp_path / "w.png", "test", windows=windows)
     assert path.is_file() and path.stat().st_size > 0
+
+
+def test_best_windows_keep_the_sun_below_the_given_limit():
+    # The airmass falls all night, but the last three steps are twilight.
+    median = [1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1]
+    sun = [-30, -30, -30, -30, -30, -15, -15, -15]
+    track = _toy_track(median, sun)
+    (dark,) = best_windows(track, duration_s=10 * 60.0, sun_alt_limit_deg=-18.0)
+    assert dark["start"].mjd == pytest.approx(track.times[1].mjd)  # steps 1-4
+    (twilight,) = best_windows(track, duration_s=10 * 60.0, sun_alt_limit_deg=-12.0)
+    assert twilight["start"].mjd == pytest.approx(track.times[4].mjd)  # steps 4-7

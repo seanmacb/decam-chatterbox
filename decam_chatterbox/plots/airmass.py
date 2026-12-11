@@ -39,6 +39,7 @@ def plot_airmass(
     plan_window: tuple[Time, Time] | None = None,
     max_airmass: float = 3.0,
     windows: list[dict] | None = None,
+    window_sun_alt_deg: float = -18.0,
 ) -> Path:
     """Median and spread of the pointings' airmass over time, nights shaded.
 
@@ -64,6 +65,8 @@ def plot_airmass(
         `decam_chatterbox.astro.airmass.best_windows`, drawn on the median
         line with its start and end times. Without them, the lowest median
         airmass each night is marked instead.
+    window_sun_alt_deg : `float`
+        The Sun altitude the windows were chosen below, for the caption.
 
     Returns
     -------
@@ -138,7 +141,7 @@ def plot_airmass(
                 f"({_clt(start)}-{_clt(end)} CLT)\nmean X={window['mean']:.2f}"
             )
             if not window.get("fits", True):
-                label += "\n(longer than the night)"
+                label += f"\n(longer than the night at Sun < {window_sun_alt_deg:g})"
             y = float(np.nanmin(np.asarray(q50)[inside])) if inside.any() else window["mean"]
             ax.annotate(
                 label,
@@ -192,7 +195,8 @@ def plot_airmass(
         "Line: median airmass of the plan's pointings; band: 10-90% of them. Shading: Sun below "
         f"{sun_alt_limit_deg:g} deg (darker below -18).\n"
         + (
-            "Thick segments: the best window each night to observe the whole plan (lowest mean airmass)."
+            "Thick segments: the best window each night to observe the whole plan (lowest mean airmass, "
+            f"Sun below {window_sun_alt_deg:g} deg throughout)."
             if windows is not None
             else "Dots: lowest median airmass each night."
         ),
