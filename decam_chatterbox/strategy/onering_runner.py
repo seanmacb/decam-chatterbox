@@ -13,7 +13,7 @@ decam-chatterbox and only the standard library and numpy at the top level.
 ``request.json`` names the skymap (a flat HEALPix map), the hex file of
 pointings to order (two columns, RA and Dec -- gwemopt's choice, in place of
 OneRing's all-sky hex list), the first-pass band and the visit length, and
-where to write the result. ``run_or`` is then called unchanged, with five
+where to write the result. ``run_or`` is then called unchanged, with seven
 adjustments made around it rather than inside it:
 
 1. ``desgw_db_writer.api.DESGWApi`` is replaced with a stub. ``run_or`` ends
@@ -35,6 +35,21 @@ adjustments made around it rather than inside it:
    one -- so ``run_or`` crashes with "cannot unpack non-iterable NoneType"
    whenever a credible region (typically the 50% one, of a well-localized
    event) fits in a single hex.
+6. Every supplied hex is scheduled. ``run_or`` takes hexes, by
+   probability, ``range(0, inner_index)`` as inner and ``range(inner_index,
+   outer_index)`` as outer, where each index is the *first* hex whose
+   cumulative probability reaches the level -- so the hex that crosses the
+   outer level is never included, and with the level capped by (3) that is
+   always the last hex. (An empty inner list, when the top hex alone
+   crosses the inner level, crashes it outright.) ``af.get_hexinfo`` is
+   wrapped so the inner list is OneRing's own (or the top hex, if empty),
+   and the outer list is every other supplied hex.
+7. No second pass is left behind. ``run_or`` flushes its queue of second
+   passes only after 180 s of first-pass exposures, and stops as soon as the
+   first-pass queues are empty, so the last hex's second pass (or last
+   few) is silently dropped. Any still pending are appended after the last
+   visit, each at least 180 s after its first pass ended, up to sunrise;
+   they are marked ``"added": true``.
 
 The result is written as JSON: one record per OneRing visit, in order.
 """
@@ -71,7 +86,11 @@ def _install_api_stub(posted: list) -> None:
 
 
 def _prob_in_hexes(skymap, hexfile, resolution):
-    """Total skymap probability inside the hexes, computed as run_or does."""
+    """Skymap probability inside each hex, computed as run_or does.
+
+    Returns the hex centres (as ``run_or`` reads them) and the probability
+    in each.
+    """
     import decam2hp
     import hexalate
     import hp2np
@@ -84,7 +103,76 @@ def _prob_in_hexes(skymap, hexfile, resolution):
     ra, dec, ligo = ra[ix], dec[ix], ligo[ix]
     tree = decam2hp.buildtree(ra, dec, nsides=resolution, recompute=True)[2]
     per_hex = decam2hp.hexalateMapWithoutOverlap(ra, dec, ligo, tree, ra_c, dec_c, "decam", verbose=False)
-    return float(np.sum(per_hex)), int(ra_c.size)
+    return ra_c, dec_c, np.asarray(per_hex, dtype=float)
+
+
+def _key(ra, dec):
+    return (round(float(ra), 4), round(float(dec), 4))
+
+
+def _schedule_every_hex(af, hex_ra, hex_dec, hex_prob, night: dict) -> None:
+    """(6) Wrap ``af.get_hexinfo`` so run_or schedules every supplied hex.
+
+    run_or calls it twice, inner hexes first (asking for sunrise and
+    sunset) then outer. `night` receives the sunrise for (7).
+    """
+    import numpy as np
+
+    original = af.get_hexinfo
+    by_prob = np.argsort(hex_prob)[::-1]
+    inner_keys: set = set()
+
+    def get_hexinfo(ra, dec, prob, expTime, filt, mjd, detP, get_sunrise_sunset=False, *args, **kwargs):
+        if get_sunrise_sunset:
+            if len(ra) == 0:
+                top = by_prob[:1]
+                ra, dec, prob = hex_ra[top], hex_dec[top], hex_prob[top]
+            inner_keys.update(_key(r, d) for r, d in zip(ra, dec))
+            out = original(ra, dec, prob, expTime, filt, mjd, detP, get_sunrise_sunset, *args, **kwargs)
+            night["sunrise"] = float(out[1])
+            return out
+        rest = [i for i in by_prob if _key(hex_ra[i], hex_dec[i]) not in inner_keys]
+        night["added_hexes"] = len(rest) - len(ra)
+        return original(
+            hex_ra[rest], hex_dec[rest], hex_prob[rest], expTime, filt, mjd, detP, *args, **kwargs
+        )
+
+    af.get_hexinfo = get_hexinfo
+
+
+def _finish_second_passes(visits: list, visit_s: float, sunrise) -> int:
+    """(7) Append second passes run_or left pending. Returns how many."""
+    done = [(v["hex_ra"], v["hex_dec"]) for v in visits if v["pass"] == 2]
+
+    def has_second(v):
+        return any(abs(v["hex_ra"] - r) < 1e-3 and abs(v["hex_dec"] - d) < 1e-3 for r, d in done)
+
+    pending = [v for v in visits if v["pass"] == 1 and not has_second(v)]
+    timed = [v["mjd"] for v in visits if v["mjd"] is not None]
+    if not pending or not timed:
+        return 0
+    day = 86400.0
+    t = max(timed) + visit_s / day
+    added = 0
+    for v in sorted(pending, key=lambda v: v["mjd"] or 0.0):
+        if v["mjd"] is not None:
+            t = max(t, v["mjd"] + (visit_s + 180.0) / day)
+        if sunrise is not None and t + visit_s / day > sunrise:
+            break
+        visits.append(
+            {
+                "ra": v["hex_ra"] + ONERING_DITHER[0],
+                "dec": v["hex_dec"] + ONERING_DITHER[1],
+                "hex_ra": v["hex_ra"],
+                "hex_dec": v["hex_dec"],
+                "pass": 2,
+                "mjd": t,
+                "added": True,
+            }
+        )
+        t += visit_s / day
+        added += 1
+    return added
 
 
 def _patch_single_hex(mags) -> None:
@@ -132,7 +220,8 @@ def main(request_path: str) -> int:
         _patch_single_hex(mags)
 
         # (3) Cap the thresholds at what the hexes can reach.
-        prob_total, n_hexes = _prob_in_hexes(req["skymap"], req["hexfile"], req["resolution"])
+        hex_ra, hex_dec, hex_prob = _prob_in_hexes(req["skymap"], req["hexfile"], req["resolution"])
+        prob_total, n_hexes = float(hex_prob.sum()), int(hex_ra.size)
         outer = min(req["prob_outer"], prob_total * 0.999)
         inner = min(req["prob_inner"], outer)
         result.update(prob_in_hexes=prob_total, n_hexes_supplied=n_hexes, prob_outer=outer, prob_inner=inner)
@@ -146,6 +235,10 @@ def main(request_path: str) -> int:
                 self.observed_time = mjd
 
             hex_object.HexObject.observe_hex = observe_once
+
+        # (6) Schedule every supplied hex.
+        night: dict = {}
+        _schedule_every_hex(af, hex_ra, hex_dec, hex_prob, night)
 
         # (4) Capture times and positions.
         mjds: list = []
@@ -206,8 +299,16 @@ def main(request_path: str) -> int:
                     "mjd": times[i] if i < len(times) else None,
                 }
             )
+        # (7) Finish the second passes run_or left pending.
+        second_added = 0
+        if int(req["passes"]) == 2:
+            second_added = _finish_second_passes(result["visits"], visit_s, night.get("sunrise"))
         result.update(
-            local_prob=float(local_prob), disc_prob=float(disc_prob), api_calls_suppressed=len(posted)
+            local_prob=float(local_prob),
+            disc_prob=float(disc_prob),
+            api_calls_suppressed=len(posted),
+            hexes_added=int(night.get("added_hexes", 0)),
+            second_passes_added=second_added,
         )
     except Exception as exc:  # reported to decam-chatterbox, which posts it
         import traceback
