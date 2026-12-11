@@ -253,6 +253,9 @@ def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
                     result.visits,
                     report.out_dir / f"{trigger.superevent_id}_{result.name}.gif",
                     title=title,
+                    exposures=result.exposures,
+                    bands=result.configuration.bands,
+                    seconds_per_exposure=cfg.exptime_s + cfg.readout_s + cfg.filter_change_s,
                 )
                 gifs.append(result.gif_path)
             except Exception as exc:
