@@ -45,11 +45,15 @@ the dark-hours plot), plus an animation in its thread (see below):
 - **Weather and site links** for Cerro Tololo.
 - **Localization contour over accessible dark hours**: a full-sky map coloured
   by hours per pixel with airmass < 2 while the Sun is below -12 deg, with the
-  localization drawn on top -- both the plain fraction of the region that is
-  ever accessible and the *probability-weighted* mean accessible time are
-  reported, because they can disagree: a region can be half accessible by area
-  while almost none of its probability ever rises (a real, if unlucky,
-  example is in `tests/data/samples` -- see below).
+  localization drawn on top.
+- **What DECam can reach inside the 90% localization tonight**, separately
+  as **probability** and as **area** (% and deg^2): the share of the region
+  that reaches airmass < 2 at any point during the night, plus the max, mean
+  and probability-weighted mean accessible hours there. Both are reported
+  because neither implies the other: a region can be half accessible by area
+  while almost none of its probability ever rises, or the reverse (a real, if
+  unlucky, example is in `tests/data/samples` -- see below). See
+  [Coverage of the credible region](#coverage-of-the-credible-region).
 - **The binned source-frame chirp mass**: a line with the median and
   P(>44 Msun), and a bar chart of every bin attached to the post (so it is in
   the channel before any observing strategy). Read from the notice's
@@ -417,7 +421,8 @@ decam_chatterbox/
   ingest/         notice decoding (JSON + Avro), transports (SCIMMA, files, replay),
                   the optional GraceDB chirp-mass lookup
   astro/          skymap credible regions, the CTIO almanac, accessible dark hours,
-                  the DECam CCD layout, template coverage from an exposure list
+                  when the field is visible, the DECam CCD layout, template
+                  coverage from an exposure list
   plots/          dark-hours map with the localization contour drawn on it, and the
                   animated airmass map of night zero, template coverage per band
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
