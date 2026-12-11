@@ -56,3 +56,14 @@ def test_coverage_map_counts_overlaps():
     assert counts[hp.ang2pix(nside, *_ccd_centre(100.0, -50.0), lonlat=True)] == 2
     assert counts[hp.ang2pix(nside, *_ccd_centre(140.0, -20.0), lonlat=True)] == 1
     assert counts[hp.ang2pix(nside, 0.0, 60.0, lonlat=True)] == 0
+
+
+def test_filling_the_chip_gaps_closes_them_and_only_them():
+    from decam_chatterbox.astro.decam import pixels_in_footprint
+
+    nside = 4096
+    ccds = pixels_in_footprint(nside, 150.0, -30.0)
+    outline = pixels_in_footprint(nside, 150.0, -30.0, fill_gaps=True)
+    assert np.isin(ccds, outline).all()
+    # The gaps are ~13% of the outline; the 30 arcsec margin adds a little.
+    assert 1.10 < outline.size / ccds.size < 1.20

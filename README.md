@@ -236,15 +236,24 @@ For an event we trigger on, decam-chatterbox replies in the alert's own
 thread with a proposed set of DECam pointings, and saves it under
 `paths.work_dir/strategy/<superevent>/<alert type>/`:
 
-- **Pointings come from [gwemopt](https://github.com/skyportal/gwemopt)**:
-  DECam's fixed sky tessellation and its CCD-level footprint (with chip
-  gaps). Fields are chosen greedily -- each step takes the field adding the
-  most *not yet covered* probability -- until `strategy.credible_level`
-  (default 90%) is covered. gwemopt's own schedulers are not used; this step
-  decides *which* fields, not when.
+- **Pointings cover the 90% credible region drawn on every map**
+  (`strategy.credible_level`), on [gwemopt](https://github.com/skyportal/gwemopt)'s
+  DECam tessellation. Fields are chosen greedily -- each step takes the
+  field adding the most *not yet covered* probability -- counting **only
+  probability inside the region**: a field on the contour's edge earns
+  nothing for the sky just outside it, so the faint parts inside the
+  contour get imaged too. Selection stops once `strategy.region_fill`
+  (default 99%) of the region's probability is covered; that leaves about
+  3% of a typical region's area, its faintest edge, while 1.0 fills that too
+  at roughly half again as many fields. gwemopt's own schedulers are not
+  used; this step decides *which* fields, not when.
+- Fields are chosen with DECam's **chip gaps filled in**, since the
+  dithered second pass covers them: otherwise the selection adds fields to
+  chase thin gaps. The reply reports coverage of the fields' outlines, and
+  separately what one undithered pass images (`strategy.chip_gaps`).
 - Fields north of `strategy.max_dec_deg` (+30, airmass 2 at transit) are never
-  chosen; if much of the probability is up there, the reply says how much
-  could not be covered.
+  chosen; if much of the region is up there, the reply says how much could
+  not be covered, and `region_fill` applies to the rest.
 - `pointings.json` holds the plan, `pointings_hexfile.txt` the same field
   centres as a two-column `RA DEC` file (Main-Injector's hex-file format), and
   the reply carries a plot of the DECam CCD footprints over the localization.

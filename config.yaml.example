@@ -189,11 +189,18 @@ strategy:
   # Also run for mock/MDC and test events (never high priority), e.g. to
   # rehearse the pipeline on the hourly mock alert.
   include_mock: false
-  # Pointings are chosen, from gwemopt's DECam tessellation, until this much
-  # of the localization probability is covered.
+  # The credible region to cover, from gwemopt's DECam tessellation. Only
+  # probability inside it counts: fields on its edge earn nothing for the sky
+  # just outside, so the faint parts inside the contour still get imaged.
   credible_level: 0.9
+  # Add fields until this share of the region's probability is covered (of
+  # the part south of max_dec_deg). 1.0 fills the region's faint edges too, at
+  # roughly half again as many fields; 0.95 leaves ~10% of its area unimaged.
+  region_fill: 0.99
   nside: 256
-  # gwemopt's CCD-level DECam footprint (with chip gaps) instead of a circle.
+  # Also report what one undithered pass images (chip gaps uncovered). Fields
+  # are always chosen with the gaps filled; the dithered second pass covers
+  # them.
   chip_gaps: true
   # Never choose a field north of this (+30 transits at airmass 2 at CTIO).
   max_dec_deg: 30.0

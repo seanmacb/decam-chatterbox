@@ -99,10 +99,15 @@ def test_select_pointings_covers_the_region(compact_notice, strategy_config, tmp
     skymap = tmp_path / "work" / "skymaps" / "S260814a_preliminary.fits"
     plan = select_pointings(skymap, "S260814a", "PRELIMINARY", credible_level=0.9, nside=128)
     assert plan.reached_target
-    assert 2 <= plan.n_pointings <= 20
+    assert 2 <= plan.n_pointings <= 30
     # Greedy: each field adds no more than the one before it.
     assert all(a >= b - 1e-9 for a, b in zip(plan.added_prob, plan.added_prob[1:]))
-    assert abs(sum(plan.added_prob) - plan.covered_prob) < 1e-9
+    # Only probability inside the 90% region is counted while selecting:
+    # the edge fields also cover sky outside it, which earns them nothing.
+    assert sum(plan.added_prob) < plan.covered_prob - 0.05
+    assert plan.region_prob_covered >= plan.region_fill - 0.01
+    assert plan.region_area_covered > 0.9
+    assert plan.region_prob_single_pass < plan.region_prob_covered
     assert trigger.localization is not None
 
     hexfile = plan.write_hex_file(tmp_path / "hex.txt")
@@ -111,6 +116,21 @@ def test_select_pointings_covers_the_region(compact_notice, strategy_config, tmp
     assert all(-180.0 < float(ra) <= 180.0 for ra, _ in rows)
     saved = json.loads(plan.write_json(tmp_path / "plan.json").read_text())
     assert saved["covered_prob"] == plan.covered_prob
+
+
+@needs_gwemopt
+def test_select_pointings_fills_the_region_not_a_total(compact_notice, strategy_config, tmp_path):
+    """Probability outside the region does not count toward the target, so a
+    higher fill images more of the region's area, and its faint edges."""
+    from decam_chatterbox.strategy.pointings import select_pointings
+
+    _trigger(compact_notice, strategy_config)
+    skymap = tmp_path / "work" / "skymaps" / "S260814a_preliminary.fits"
+    loose = select_pointings(skymap, credible_level=0.9, nside=128, region_fill=0.9)
+    full = select_pointings(skymap, credible_level=0.9, nside=128, region_fill=1.0)
+    assert loose.n_pointings < full.n_pointings
+    assert loose.region_area_covered < full.region_area_covered
+    assert full.region_area_covered > 0.98
 
 
 @needs_gwemopt
@@ -124,6 +144,7 @@ def test_select_pointings_respects_the_declination_limit(strategy_config, tmp_pa
     assert plan.n_pointings == 0
     assert not plan.reached_target
     assert plan.unreachable_prob > 0.9
+    assert plan.region_unreachable > 0.9
 
 
 @needs_gwemopt
