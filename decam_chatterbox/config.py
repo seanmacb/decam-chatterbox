@@ -231,6 +231,9 @@ class TemplatesConfig:
     #: Per band, footprints beyond this are drawn as a random subset (the
     #: reported coverage always uses every exposure).
     max_exposures_drawn: int = 3000
+
+
+@dataclass
 class StrategyConfig:
     """Automatic DECam observing strategy for an event we trigger on.
 

@@ -245,7 +245,19 @@ def process_notice(
                 logger.error("Could not render the chirp-mass plot: %s", exc)
                 warnings.append(f"chirp-mass plot failed: {exc}")
 
-    blocks = build_trigger_blocks(trigger, events, dark_hours, dark_stats, config, priority=priority) # This may need review!
+    if not trigger.is_retraction and trigger.localization is not None and config.templates.enabled:
+        templates = _template_coverage(trigger, config, out_dir, plots, warnings)
+
+    blocks = build_trigger_blocks(
+        trigger,
+        events,
+        dark_hours,
+        dark_stats,
+        config,
+        priority=priority,
+        templates=templates,
+        visibility=visibility,
+    )
     text = plain_text_summary(trigger, priority)
 
     report = TriggerReport(
@@ -294,6 +306,17 @@ def process_notice(
                 logger.error("Posting the urgent cross-post failed: %s", exc)
                 warnings.append(f"urgent-channel post failed: {exc}")
 
+        # Started only now, so it never delays the alert. Posted once, under
+        # the main-channel message: the urgent cross-post is for getting
+        # attention, and the thread with the detail is the original.
+        if (
+            run_animation
+            and config.airmass_animation.enabled
+            and events is not None
+            and trigger.localization is not None
+        ):
+            _start_animation(trigger, config, events, poster, report, out_dir)
+
     run, report.strategy_reason = should_trigger(trigger, priority, config)
     logger.info(
         "Observing strategy for %s: %s (%s)",
@@ -311,16 +334,6 @@ def process_notice(
             report.strategy = run_strategy_guarded(trigger, config, strategy_poster, report.posted)
             if report.strategy is not None:
                 warnings.extend(report.strategy.warnings)
-        # Started only now, so it never delays the alert. Posted once, under
-        # the main-channel message: the urgent cross-post is for getting
-        # attention, and the thread with the detail is the original.
-        if (
-            run_animation
-            and config.airmass_animation.enabled
-            and events is not None
-            and trigger.localization is not None
-        ):
-            _start_animation(trigger, config, events, poster, report, out_dir)
 
     report.elapsed_s = time.monotonic() - started
     logger.info(
@@ -372,6 +385,8 @@ def _template_coverage(trigger: Trigger, config: Config, out_dir: Path, plots: l
         logger.error("Template coverage plot failed: %s", exc, exc_info=True)
         warnings.append(f"template coverage plot failed: {exc}")
     return coverage
+
+
 def run_strategy_guarded(
     trigger: Trigger,
     config: Config,
@@ -393,6 +408,8 @@ def run_strategy_guarded(
             is_test=not trigger.is_real,
         )
         return None
+
+
 def _start_animation(
     trigger: Trigger,
     config: Config,
