@@ -3,6 +3,7 @@
 import logging
 from pathlib import Path
 
+import numpy as np
 from astropy.time import Time
 
 from ..astro.airmass import AirmassTrack, best_times
@@ -24,6 +25,11 @@ INK = "#191919"
 MUTED = "#666666"
 
 
+def _clt(when: Time) -> str:
+    """``HH:MM`` in Chile local time."""
+    return when.to_datetime(timezone=CTIO_TZ).strftime("%H:%M")
+
+
 def plot_airmass(
     track: AirmassTrack,
     out_path: str | Path,
@@ -32,6 +38,7 @@ def plot_airmass(
     sun_alt_limit_deg: float = -12.0,
     plan_window: tuple[Time, Time] | None = None,
     max_airmass: float = 3.0,
+    windows: list[dict] | None = None,
 ) -> Path:
     """Median and spread of the pointings' airmass over time, nights shaded.
 
@@ -52,6 +59,11 @@ def plot_airmass(
         When the plan's visits start and end, shaded.
     max_airmass : `float`
         Bottom of the (inverted) airmass axis.
+    windows : `list` [`dict`], optional
+        The best window each night to observe the whole plan, from
+        `decam_chatterbox.astro.airmass.best_windows`, drawn on the median
+        line with its start and end times. Without them, the lowest median
+        airmass each night is marked instead.
 
     Returns
     -------
@@ -107,29 +119,61 @@ def plot_airmass(
     ax.axhline(airmass_limit, color=MUTED, linestyle="--", linewidth=0.8)
     ax.text(t[0], airmass_limit, f" airmass {airmass_limit:g}", fontsize=7, color=MUTED, va="bottom")
 
-    for index, value in best_times(track, sun_alt_limit_deg):
-        when = track.times[index]
-        local = when.to_datetime(timezone=CTIO_TZ).strftime("%H:%M")
-        ax.plot(
-            t[index],
-            value,
-            marker="o",
-            markersize=8,
-            color=MEDIAN_COLOR,
-            markeredgecolor="white",
-            markeredgewidth=1.5,
-            zorder=5,
-        )
-        ax.annotate(
-            f"{when.utc.strftime('%H:%M')} UTC\n({local} CLT)\nX={value:.2f}",
-            (t[index], value),
-            xytext=(0, 10),
-            textcoords="offset points",
-            ha="center",
-            va="bottom",
-            fontsize=7,
-            color=INK,
-        )
+    if windows is not None:
+        for window in windows:
+            start, end = window["start"], window["end"]
+            inside = (track.times >= start) & (track.times <= end)
+            ax.plot(
+                np.asarray(t)[inside],
+                np.asarray(q50)[inside],
+                color=MEDIAN_COLOR,
+                linewidth=6.0,
+                alpha=0.45,
+                solid_capstyle="butt",
+                zorder=4,
+            )
+            mid = start + (end - start) / 2
+            label = (
+                f"{start.utc.strftime('%H:%M')}-{end.utc.strftime('%H:%M')} UTC\n"
+                f"({_clt(start)}-{_clt(end)} CLT)\nmean X={window['mean']:.2f}"
+            )
+            if not window.get("fits", True):
+                label += "\n(longer than the night)"
+            y = float(np.nanmin(np.asarray(q50)[inside])) if inside.any() else window["mean"]
+            ax.annotate(
+                label,
+                (mid.utc.datetime, y),
+                xytext=(0, 10),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7,
+                color=INK,
+            )
+    else:
+        for index, value in best_times(track, sun_alt_limit_deg):
+            when = track.times[index]
+            local = when.to_datetime(timezone=CTIO_TZ).strftime("%H:%M")
+            ax.plot(
+                t[index],
+                value,
+                marker="o",
+                markersize=8,
+                color=MEDIAN_COLOR,
+                markeredgecolor="white",
+                markeredgewidth=1.5,
+                zorder=5,
+            )
+            ax.annotate(
+                f"{when.utc.strftime('%H:%M')} UTC\n({local} CLT)\nX={value:.2f}",
+                (t[index], value),
+                xytext=(0, 10),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7,
+                color=INK,
+            )
 
     ax.set_ylim(max_airmass, 1.0)
     ax.set_xlim(t[0], t[-1])
@@ -146,7 +190,12 @@ def plot_airmass(
         0.0,
         -0.22,
         "Line: median airmass of the plan's pointings; band: 10-90% of them. Shading: Sun below "
-        f"{sun_alt_limit_deg:g} deg (darker below -18). Dots: lowest median airmass each night.",
+        f"{sun_alt_limit_deg:g} deg (darker below -18).\n"
+        + (
+            "Thick segments: the best window each night to observe the whole plan (lowest mean airmass)."
+            if windows is not None
+            else "Dots: lowest median airmass each night."
+        ),
         transform=ax.transAxes,
         fontsize=7,
         color=MUTED,

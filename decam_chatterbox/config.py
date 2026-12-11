@@ -375,7 +375,13 @@ class OneRingConfig:
     #: bands taken at one pointing (OneRing adds its own per-pointing
     #: overhead and slew time on top).
     readout_s: float = 20.6
-    filter_change_s: float = 8.0
+    #: One filter change, seconds; also counted in each plan's total time.
+    filter_change_s: float = 10.0
+    #: Telescope slews: `slew_s` seconds per `slew_deg` degrees, pro rata.
+    #: With the exposures and filter changes, these give each plan's total
+    #: observing time, T_tot, used to find the best time to start it.
+    slew_s: float = 17.0
+    slew_deg: float = 2.0
     #: Written into every exposure of the CTIO JSON.
     propid: str = "propid"
     program: str = "des gw"

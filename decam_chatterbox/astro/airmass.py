@@ -10,12 +10,12 @@ decam-chatterbox.
 from dataclasses import dataclass
 
 import numpy as np
-from astropy.time import Time
+from astropy.time import Time, TimeDelta
 
 from .almanac import ctio_observer
 from .darkhours import fast_altitude_deg
 
-__all__ = ["AirmassTrack", "airmass_track", "best_times"]
+__all__ = ["AirmassTrack", "airmass_track", "best_times", "best_windows"]
 
 
 @dataclass
@@ -125,3 +125,57 @@ def best_times(track: AirmassTrack, sun_alt_limit_deg: float = -12.0) -> list[tu
             i = int(np.nanargmin(segment))
             best.append((begin + i, float(segment[i])))
     return best
+
+
+def best_windows(track: AirmassTrack, duration_s: float, sun_alt_limit_deg: float = -12.0) -> list[dict]:
+    """The best time each night to start a plan lasting `duration_s`.
+
+    For each night (a contiguous run of time steps with the Sun below
+    `sun_alt_limit_deg`), every start time is tried and the one whose
+    window has the lowest mean median airmass is kept. The window must lie
+    within the night, with the median pointing above the horizon
+    throughout. A plan longer than the night is fitted to the whole night.
+
+    Returns
+    -------
+    windows : `list` [`dict`]
+        Per night: ``start`` and ``end`` (`~astropy.time.Time`), ``mean``
+        and ``max`` median airmass over the window, and ``fits`` (False
+        when the plan is longer than the night).
+    """
+    median = track.quantiles(0.5)[0]
+    dark = track.sun_alt_deg < sun_alt_limit_deg
+    step_s = float(np.median(np.diff(track.times.mjd))) * 86400.0 if len(track.times) > 1 else 300.0
+    # Samples spanning duration_s (tolerating float error in the step).
+    length = max(1, int(np.ceil(duration_s / step_s - 1e-6)) + 1)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], dark.astype(int), [0]])))
+    windows = []
+    for begin, end in zip(edges[::2], edges[1::2]):
+        segment = median[begin:end]
+        n = min(length, segment.size)
+        finite = np.isfinite(segment)
+        best = None
+        for i in range(segment.size - n + 1):
+            if not finite[i : i + n].all():
+                continue
+            mean = float(segment[i : i + n].mean())
+            if best is None or mean < best[1]:
+                best = (i, mean)
+        if best is None:
+            continue
+        i, mean = best
+        start = track.times[begin + i]
+        windows.append(
+            {
+                "start": start,
+                "end": (
+                    start + TimeDelta(duration_s, format="sec")
+                    if n == length
+                    else track.times[begin + i + n - 1]
+                ),
+                "mean": mean,
+                "max": float(segment[i : i + n].max()),
+                "fits": n == length,
+            }
+        )
+    return windows
