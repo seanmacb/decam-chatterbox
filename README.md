@@ -8,13 +8,13 @@ decodes a Rubin ToO producer's *derived* record and then launches a scheduler
 simulation to say what Rubin will actually observe. decam-chatterbox decodes
 the LIGO/Virgo/KAGRA (LVK) alert notice itself -- there is no producer in
 front of it -- and stops after answering "what is this, and can DECam even
-see it tonight". No observing strategy, no tiling plan, no simulation: that is
-left for later, and for a human.
+see it tonight" -- and then, only for an event we decide to trigger on,
+proposes DECam pointings for it (see [Observing strategy](#observing-strategy)).
 
 ## What it posts
 
 **One message per notice** (typically a few seconds, dominated by rendering
-the dark-hours plot):
+the dark-hours plot), plus an animation in its thread (see below):
 
 - **What the notice says**: alert type (`PRELIMINARY`/`INITIAL`/`UPDATE`/
   `RETRACTION`/`EARLYWARNING`), FAR and significance, CBC classification
@@ -31,6 +31,17 @@ the dark-hours plot):
   the -12 deg and -18 deg crossings, moonrise/moonset, illumination, and the
   Moon's separation from the localization centroid. In UTC and Chile local
   time.
+- **When the field is visible**: the window during the night in which the
+  localization is above the airmass limit, in UTC with Chile local beside it.
+  Given for the most probable position (with when it is highest), for *any
+  part* of the 90% credible region, and for *most of it* (over half its
+  probability), plus the moment the largest share is up. A window cut off by
+  the Sun crossing -12 deg rather than by the field setting is marked
+  `(dusk)` or `(dawn)`, since "until 09:24" means something else when that is
+  just the end of the night. It uses the dark-hours map's own limits and the
+  same altitude calculation, so the hours there and the times here cannot
+  disagree. Only the credible region counts: the faint probability a real
+  skymap has across the rest of the sky does not make a field "visible".
 - **Weather and site links** for Cerro Tololo.
 - **Localization contour over accessible dark hours**: a full-sky map coloured
   by hours per pixel with airmass < 2 while the Sun is below -12 deg, with the
@@ -44,6 +55,15 @@ the dark-hours plot):
   the channel before any observing strategy). Read from the notice's
   `event.mchirp_source` field (LVK user guide v31 onward); for older notices
   without it, fetched best-effort from GraceDB's `mchirp_source.json`.
+- **Existing DECam template coverage**: one panel per band (g, r, i, z) with
+  the CCDs of every pre-event DECam exposure from an exposure list
+  (`templates.catalog_path`, DELVE DR3's by default) drawn over the 50% and
+  90% credible regions, and the share of each region's probability that
+  falls on a CCD listed per band. Coverage is computed with DECam's CCD
+  layout, so chip gaps and the two dead CCDs count as uncovered. "Before the
+  event" is by night: an exposure counts only if its `nite` is earlier than
+  the night of the event at CTIO, since the list has no exposure times. A
+  missing list skips this with a warning.
 - **A high-priority triage badge**, when `PriorityConfig`'s thresholds on FAR,
   90% area and NS-classification probability are all met, with the measured
   value and threshold for each one spelled out underneath rather than left as
@@ -51,6 +71,24 @@ the dark-hours plot):
   alert still reaches `slack.channel` -- it only adds the badge, gates
   `slack.mention`, and controls an additional cross-post to
   `slack.urgent_channel`. See [Priority triage](#priority-triage).
+
+**In the alert's thread, a little later** (tens of seconds): **an animated
+airmass map of night zero**. Each frame is the airmass of the whole sky at
+CTIO at one moment of the first night (Sun below -12 deg), with the
+localization contours and the most probable position over it; a compact
+localization also gets a zoomed panel beside the all-sky one. Anything above
+airmass 3.8, or below the horizon, is masked to NaN and drawn grey rather than
+coloured, so a field on the horizon cannot be mistaken for one that is merely
+a little worse. Each frame's title gives the time and the airmass of the most
+probable position. It uses the same altitude calculation as the dark-hours
+map and the visibility windows, so all three agree. Rendering a night takes
+tens of seconds, which the first post cannot afford, so it runs on a
+background thread and never delays an alert; it is a GIF because Slack plays
+those inline and no video encoder has to be installed. It is posted once,
+under the main-channel message -- not again under a high-priority
+cross-post. Switch it off with `airmass_animation.enabled: false`, or for one
+run with `--no-animation`. `replay --dry-run` posts nothing and so renders
+nothing.
 
 **And if decam-chatterbox itself fails, it says so in the channel.** An alert
 nobody hears about is indistinguishable from no alert at all, so a decode
@@ -71,6 +109,7 @@ Extras and what they buy:
 | -------- | ------------------------------------------------------------------ |
 | `gw`     | `astroplan` (CTIO almanac), `ligo.skymap` (reading the embedded skymap, the sky projections), `ligo-gracedb` (the optional chirp-mass lookup) |
 | `scimma` | the SCIMMA ingest source (`hop-client`) and reading `.avro` records (`fastavro`) |
+| `strategy` | `gwemopt` (DECam pointings for the observing strategy)      |
 | `slack`  | actually posting (`slack-sdk`); without it, output is local         |
 | `test`   | `pytest`, `ruff`, `black`, `isort`                                  |
 
@@ -145,6 +184,76 @@ rendered as a visible first block, not just carried in the notification text.
 Set `priority.enabled: false` to turn the whole feature off -- no badge, no
 mention, no cross-post, ever, regardless of the thresholds.
 
+## Observing strategy
+
+For an event we trigger on, decam-chatterbox replies in the alert's own
+thread with a proposed set of DECam pointings, and saves it under
+`paths.work_dir/strategy/<superevent>/<alert type>/`:
+
+- **Pointings come from [gwemopt](https://github.com/skyportal/gwemopt)**:
+  DECam's fixed sky tessellation and its CCD-level footprint (with chip
+  gaps). Fields are chosen greedily -- each step takes the field adding the
+  most *not yet covered* probability -- until `strategy.credible_level`
+  (default 90%) is covered. gwemopt's own schedulers are not used; this step
+  decides *which* fields, not when.
+- Fields north of `strategy.max_dec_deg` (+30, airmass 2 at transit) are never
+  chosen; if much of the probability is up there, the reply says how much
+  could not be covered.
+- `pointings.json` holds the plan, `pointings_hexfile.txt` the same field
+  centres as a two-column `RA DEC` file (Main-Injector's hex-file format), and
+  the reply carries a plot of the DECam CCD footprints over the localization.
+
+**When it runs**: `strategy.trigger` is `high_priority` by default (the alert
+met every [priority](#priority-triage) threshold), or `always`, or `never`.
+Mock events need `strategy.include_mock: true`. Whatever `trigger` says, it
+can be run by hand for a saved notice -- the "we decided to trigger on this"
+path -- optionally replying into the alert's existing thread:
+
+```bash
+python -m decam_chatterbox.cli strategy saved_notice.json --dry-run
+python -m decam_chatterbox.cli strategy saved_notice.json --channel C0123456789 --thread-ts 1765400000.123456
+```
+
+**Then OneRing orders them.** Main-Injector's
+[OneRing](https://github.com/SSantosLab/Main-Injector/blob/master/python/OneRing.py)
+is run on those pointings (handed to it as its `hexFile`) for every band set
+in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
+`onering.passes` (one or two; the second pass is dithered by
+`[0.06389, 0.287436]` deg), at 90 s per band over the 90% region:
+
+- Each plan is saved as a CTIO observing-script JSON
+  (`<superevent>_<bands>_<n>pass.json`, the keys the DESGW observing notebooks
+  send), with `strategies.json` summarizing all of them.
+- The thread gets a table of the plans (fields, exposures, open-shutter
+  hours, the localization probability OneRing says each covers, and the time
+  window) and an animated GIF per plan: DECam's CCD layout appearing visit by
+  visit over the localization, coloured by pass.
+- OneRing needs Main-Injector's own environment, so it runs as a separate
+  process: set `onering.main_injector_dir` to a Main-Injector checkout and
+  `onering.python` to that environment's interpreter. Its post to the DESGW
+  website API is suppressed (a bot re-planning one event fourteen times must
+  not do that).
+- A multi-band plan is given to OneRing as one visit per pointing as long as
+  all its bands together, so its timing counts every exposure; the visit is
+  then expanded into one exposure per band, alternating the band order
+  between consecutive pointings to save filter changes.
+- OneRing finds no pointings at all if its outer probability level is more
+  than the pointings hold, so that level is capped at what they cover (by
+  OneRing's own measure), and the reply says so.
+
+**Finally, when to take each plan.** A last reply in the thread plots, for
+each plan, the airmass of its pointings from CTIO over the next
+`strategy.airmass_days` days (default 3): the probability-weighted median and
+10-90% spread, nights shaded (Sun below -12 and -18 deg), the airmass limit,
+OneRing's own planned window, and a marker at the lowest median airmass in
+each night with its time in UTC and Chile local time. The same best times are
+listed in the message as a table. Without OneRing, one plot covers all of
+gwemopt's pointings.
+
+Under `serve`, the strategy runs on a background thread (`strategy.background`)
+so the next alert is never held up behind it. Install the `strategy` extra
+(`pip install -e ".[strategy]"`) for gwemopt.
+
 ## Heartbeat and shutdown notice
 
 Both apply only to `decam-chatterbox serve` -- a `replay` is a one-shot
@@ -182,6 +291,13 @@ itself fails (which already posts as a failure -- see
 [What it posts](#what-it-posts)). Both read the same status line as the
 heartbeat, so the channel can tell "stopped on purpose" from "crashed" or
 "hung" without cross-referencing a log.
+
+**An airmass animation still rendering at shutdown is given a bounded time to
+finish** (`airmass_animation.shutdown_wait_s`, 30 s by default), after the
+stop post has gone out, since it runs on a thread that dies with the process.
+Anything still running after that is abandoned and logged; a further Ctrl-C
+abandons the wait at once. Keep the wait below the service manager's stop
+timeout -- the `TimeoutStopSec=60` below leaves room for it.
 
 Nothing can catch `SIGKILL` (`kill -9`), which is also what a service manager
 sends when a stop takes longer than its timeout, or what the kernel's
@@ -300,13 +416,17 @@ decam_chatterbox/
   models.py       Trigger, Localization, Geometry, ExternalCoincidence, GwEnrichment
   ingest/         notice decoding (JSON + Avro), transports (SCIMMA, files, replay),
                   the optional GraceDB chirp-mass lookup
-  astro/          skymap credible regions, the CTIO almanac, accessible dark hours
-  plots/          dark-hours map with the localization contour drawn on it
+  astro/          skymap credible regions, the CTIO almanac, accessible dark hours,
+                  the DECam CCD layout, template coverage from an exposure list
+  plots/          dark-hours map with the localization contour drawn on it, and the
+                  animated airmass map of night zero, template coverage per band
   priority.py     high-priority triage: FAR, area and NS-classification thresholds
+  strategy/       observing strategy for a triggered event: gwemopt pointings,
+                  ordered with OneRing (onering_runner.py runs in Main-Injector's env)
   heartbeat.py    the hourly "still running" post and the shutdown notice (serve only)
   slackbot/       Block Kit construction, delivery
   app.py          decode -> observability -> priority -> post, in one pass
-  cli.py          serve | replay | test-post | test-ping | doctor
+  cli.py          serve | replay | strategy | test-post | test-ping | doctor
 scripts/
   fetch_samples.py  download the official LVK sample notices for manual testing
 ```
@@ -322,8 +442,18 @@ No network access required: notices are built programmatically at a small
 `ligo.skymap.io`, so the suite exercises the real decode path rather than a
 hand-rolled substitute. Notable checks:
 
+- The airmass animation's sky airmass is checked against astropy's `AltAz` at
+  CTIO; it is a looping GIF with a frame per time step whose frames actually
+  change; it is posted once, threaded under the main-channel message rather
+  than the urgent cross-post; and `serve` joins it before exiting rather than
+  dropping it.
 - The vectorized dark-hours altitude approximation is checked against
   astropy's own full `AltAz` transform at a handful of pixel/time pairs.
+- The visibility windows are checked against astropy's `AltAz` at CTIO: the
+  rising edge sits on the altitude limit, the highest altitude matches, and
+  the window length agrees with the dark-hours map's hours for the same
+  pixel. Probability in a skymap's tails does not make a field visible; only
+  its credible region counts.
 - A notice's `skymap` field arrives as raw bytes over SCIMMA (Avro) and
   base64-encoded text over GCN (JSON) -- both are decoded to the same
   localization.
@@ -335,32 +465,54 @@ hand-rolled substitute. Notable checks:
   message.
 - `superevent_id` prefixes `S`/`M`/`T` are asserted to map to `is_real`
   correctly, since that is what routes a notice to the test channel.
+- Accessible probability and area within the credible region agree exactly
+  when the weight inside it is uniform, and probability exceeds area when only
+  the peak is accessible. Probability in the tails outside the region never
+  counts, even on a map with probability in every pixel.
 
 `tests/data/samples/MS181101ab-preliminary.json` (fetched with
 `scripts/fetch_samples.py`, not committed) is worth a look once downloaded:
 its localization -- a real, if antiquated, two-detector BAYESTAR
-skymap -- sits almost entirely in the part of the sky that never clears
-CTIO's airmass limit that night, so `replay --dry-run` on it prints a
-`mean` accessible time and a `probability-weighted mean` that disagree by
-four orders of magnitude. That gap is exactly the reason both numbers are
-reported rather than one.
+skymap -- has its 90% region (about 31 deg^2) entirely in the part of the sky
+that never clears CTIO's airmass limit that night, so `replay --dry-run` on
+it reports 0% of the region's probability and 0% of its area as accessible.
+Its faint tails, though, cover most of the sky, much of which *is*
+accessible: counting every pixel with any probability, as an earlier version
+did, turned that into a large accessible "region" and a mean accessible time
+four orders of magnitude above the probability-weighted one. That is why
+every number in the post is measured over the credible region only.
+
+### Coverage of the credible region
+
+The region is `astro.skymap.localization_region` -- the same 90% region the
+plot's contour draws -- measured at the localization's own resolution
+(nside 512), with the coarser dark-hours map's pixels replicated into it, so
+the area is not quantized by the dark-hours map's ~0.84 deg^2 pixels. Two
+separate fractions of it are reported:
+
+- **probability** -- the region's probability on pixels with any accessible
+  dark time, divided by the probability the region holds. A fully accessible
+  region reads 100%, not 90%; the post also states what the region actually
+  holds (just above 90%, since it is built from whole pixels).
+- **area** -- the same pixels counted with uniform weight, so exactly the
+  fraction of the region's *sky*, quoted in deg^2 as well.
+
+They agree exactly when the probability is uniform across the region, and
+disagree otherwise: an accessible peak buys more probability than area, and
+an accessible fringe more area than probability.
 
 ## Known limitations
 
-**No template-coverage comparison, no planned follow-up, no simulation.**
-Those are chatterbox's second stage, built around Rubin's own scheduler and
-survey footprint; nothing analogous exists here, by design. If DECam
-follow-up strategy or tiling ever needs automating, that is a second tool
-built on top of this one's `Trigger`, not a feature added here.
+**The strategy is a proposal, not a schedule.** It is posted for a human to
+check before anything is sent to the telescope.
 
 **A Burst event's localization has no distance.** `distmean`/`diststd` are
 only present in a CBC skymap's FITS header; the localization panel omits the
 distance line rather than showing a stale or default value.
 
-**The DECam-pointings figure is purely descriptive.** It divides the 90% area
-by DECam's nominal 3.0 deg^2 field of view (Flaugher et al. 2015); it says
-nothing about how those pointings would actually tile the region, since this
-tool makes no tiling decision.
+**The DECam-pointings figure in the alert message is purely descriptive.** It
+divides the 90% area by DECam's nominal 3.0 deg^2 field of view (Flaugher et
+al. 2015). The actual tiling, when a strategy is run, is in the thread.
 
 **GraceDB enrichment is only a fallback for the chirp mass.** Current notices
 carry it as `event.mchirp_source`, which is used directly with no network

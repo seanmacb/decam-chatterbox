@@ -1,0 +1,58 @@
+"""Tests for decam_chatterbox.astro.decam: the CCD layout on the sky."""
+
+import healpy as hp
+import numpy as np
+import pytest
+
+from decam_chatterbox.astro.decam import (
+    CCD_CORNERS_DEG,
+    CCD_NUMBERS,
+    FOOTPRINT_RADIUS_DEG,
+    ccd_polygons,
+    footprint_coverage_map,
+    offsets_from_boresight,
+    pixels_in_footprint,
+)
+
+
+def test_layout_has_the_sixty_working_science_ccds():
+    assert CCD_CORNERS_DEG.shape == (60, 4, 2)
+    assert 2 not in CCD_NUMBERS and 61 not in CCD_NUMBERS
+    assert 1.0 < FOOTPRINT_RADIUS_DEG < 1.2
+
+
+@pytest.mark.parametrize("ra, dec", [(100.0, -50.0), (359.8, 0.5), (12.0, -85.0)])
+def test_polygons_round_trip_to_the_layout(ra, dec):
+    corners = ccd_polygons(ra, dec)[0]
+    x, y = offsets_from_boresight(ra, dec, corners[..., 0].ravel(), corners[..., 1].ravel())
+    np.testing.assert_allclose(x, CCD_CORNERS_DEG[..., 0].ravel(), atol=1e-9)
+    np.testing.assert_allclose(y, CCD_CORNERS_DEG[..., 1].ravel(), atol=1e-9)
+
+
+def test_north_is_up():
+    corners = ccd_polygons(100.0, -50.0)[0]
+    top = corners[list(CCD_NUMBERS).index(1), :, 1].mean()
+    bottom = corners[list(CCD_NUMBERS).index(62), :, 1].mean()
+    assert top > -50.0 > bottom
+
+
+def test_footprint_area_matches_decam():
+    # 60 CCDs of 2k x 4k 0.263" pixels: about 2.7 deg^2 of silicon.
+    nside = 1024
+    area = pixels_in_footprint(nside, 100.0, -50.0).size * hp.nside2pixarea(nside, degrees=True)
+    assert 2.5 < area < 2.8
+
+
+def _ccd_centre(ra, dec, ccd=41):
+    """Sky position of the middle of one CCD, clear of any chip gap."""
+    corners = ccd_polygons(ra, dec)[0, list(CCD_NUMBERS).index(ccd)]
+    vec = hp.ang2vec(corners[:, 0], corners[:, 1], lonlat=True).mean(axis=0)
+    return hp.vec2ang(vec, lonlat=True)
+
+
+def test_coverage_map_counts_overlaps():
+    nside = 512
+    counts = footprint_coverage_map(nside, [100.0, 100.0, 140.0], [-50.0, -50.0, -20.0])
+    assert counts[hp.ang2pix(nside, *_ccd_centre(100.0, -50.0), lonlat=True)] == 2
+    assert counts[hp.ang2pix(nside, *_ccd_centre(140.0, -20.0), lonlat=True)] == 1
+    assert counts[hp.ang2pix(nside, 0.0, 60.0, lonlat=True)] == 0

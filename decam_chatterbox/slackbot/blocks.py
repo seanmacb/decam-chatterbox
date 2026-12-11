@@ -14,6 +14,7 @@ import numpy as np
 
 from ..astro.almanac import CTIO_TZ, NightEvents, format_time, moon_separation_deg
 from ..astro.darkhours import DarkHoursMap
+from ..astro.visibility import MAJORITY, FieldVisibility, Window
 from ..config import Config
 from ..links import format_link_list, gracedb_link, site_links
 from ..models import Trigger
@@ -21,7 +22,11 @@ from ..priority import PriorityAssessment
 
 __all__ = [
     "build_trigger_blocks",
+    "build_airmass_animation_blocks",
     "build_failure_blocks",
+    "build_pointings_blocks",
+    "build_onering_blocks",
+    "build_airmass_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -252,12 +257,101 @@ def _localization_blocks(trigger: Trigger) -> list[dict[str, Any]]:
 # ------------------------------------------------------------- observability
 
 
+def _region_lines(dark_stats: dict[str, float], dark_hours: DarkHoursMap) -> list[str]:
+    """How much of the credible region DECam can reach tonight.
+
+    Probability and area are reported separately because neither implies the
+    other: the densest part of a region can be up while most of its sky is
+    not, or the reverse. Both are fractions of the credible region itself,
+    not of the whole map, whose faint tails cover most of the sky.
+    """
+    level = dark_stats.get("credible_level", 0.9)
+    area = dark_stats.get("region_area_deg2", float("nan"))
+    lines = [
+        f"*Within the {level:.0%} localization* ({_fmt(area, ',.0f', ' deg^2')}): "
+        f"max {_fmt(dark_stats.get('max_hours'), '.2f', ' h')}, "
+        f"mean {_fmt(dark_stats.get('mean_hours'), '.2f', ' h')}, "
+        f"probability-weighted mean {_fmt(dark_stats.get('weighted_mean_hours'), '.2f', ' h')} accessible"
+    ]
+    probability = dark_stats.get("probability_accessible", 0.0)
+    area_fraction = dark_stats.get("area_accessible", 0.0)
+    lines.append(
+        f"Reaches airmass < {dark_hours.airmass_limit:g} at some point during this night: "
+        f"probability *{probability:.1%}*  |  area {area_fraction:.1%} "
+        f"({_fmt(dark_stats.get('area_accessible_deg2'), ',.0f', ' deg^2')})"
+    )
+    lines.append(
+        f"_Both are of the region itself, which holds "
+        f"{_fmt(dark_stats.get('region_probability'), '.1%')} of the total probability, so a fully "
+        "accessible region reads 100%. Both are given because neither implies the other._"
+    )
+    if probability == 0.0 and area_fraction == 0.0:
+        lines.append(":warning: No part of the localization reaches the airmass limit during this night.")
+def _clock(t) -> str:
+    """``HH:MM UTC [HH:MM Chile]``, undated: the night is stated above."""
+    return f"{t.utc.strftime('%H:%M')} UTC [{format_time(t, CTIO_TZ)}]"
+
+
+def _span(window: Window) -> str:
+    """A window as ``start -> end (h)``, noting dusk or dawn bounds."""
+    start = _clock(window.start) + (" _(dusk)_" if window.starts_at_dusk else "")
+    end = _clock(window.end) + (" _(dawn)_" if window.ends_at_dawn else "")
+    return f"{start}  ->  {end}  ({window.hours:.1f} h)"
+
+
+def _visibility_lines(visibility: FieldVisibility) -> list[str]:
+    """When the field is up, from the most probable position and from the
+    credible region as a whole.
+
+    The two answer different questions. The most probable position gives one
+    clean window, which is what an observer reads first; the region says how
+    much of an extended localization is reachable at once, which for a large
+    GW map is often the number that matters.
+    """
+    lines = [
+        f"*When the field is visible* (airmass < {visibility.airmass_limit:g}, altitude > "
+        f"{visibility.altitude_limit_deg:.0f} deg, Sun < {visibility.sun_alt_limit_deg:g} deg; "
+        f"UTC, Chile local in brackets)"
+    ]
+
+    if visibility.peak is None:
+        lines.append(
+            ":warning: The most probable position never reaches the airmass limit during this night."
+        )
+    elif visibility.peak.whole_night:
+        lines.append(f"Most probable position: up all night ({visibility.peak.hours:.1f} h)")
+    else:
+        lines.append(f"Most probable position: {_span(visibility.peak)}")
+    if visibility.peak_highest_time is not None and visibility.peak is not None:
+        lines.append(
+            f"Highest at {_clock(visibility.peak_highest_time)}, altitude "
+            f"{visibility.peak_highest_altitude_deg:.0f} deg"
+        )
+
+    if visibility.any_part is None:
+        lines.append(":warning: No part of the credible region is up at any time during this night.")
+        return lines
+
+    lines.append(f"Any part of the credible region: {_span(visibility.any_part)}")
+    if visibility.most is not None:
+        lines.append(f"Most of it (over {MAJORITY:.0%} of its probability): {_span(visibility.most)}")
+    else:
+        lines.append(f"There is no time at which over {MAJORITY:.0%} of its probability is up.")
+    if visibility.best_time is not None:
+        lines.append(
+            f"Best at {_clock(visibility.best_time)}, with "
+            f"{visibility.best_fraction:.0%} of the region's probability up"
+        )
+    return lines
+
+
 def _observability_blocks(
     trigger: Trigger,
     events: NightEvents,
     dark_hours: DarkHoursMap,
     dark_stats: dict[str, float] | None,
     config: Config,
+    visibility: FieldVisibility | None = None,
 ) -> list[dict[str, Any]]:
     def span(start, end, hours: float, label: str) -> str:
         return (
@@ -291,22 +385,7 @@ def _observability_blocks(
         f"{dark_hours.window_hours:.2f} h available tonight",
     ]
     if dark_stats is not None:
-        within = (
-            f"Within the localization: max {_fmt(dark_stats.get('max_hours'), '.2f', ' h')}, "
-            f"mean {_fmt(dark_stats.get('mean_hours'), '.2f', ' h')}"
-        )
-        weighted = dark_stats.get("weighted_mean_hours")
-        if weighted is not None and np.isfinite(weighted):
-            within += f", probability-weighted mean {weighted:.2f} h"
-        dark_lines.append(within)
-        dark_lines.append(
-            f"{dark_stats.get('fraction_accessible', 0.0):.0%} of the region reaches airmass < "
-            f"{dark_hours.airmass_limit:g} at some point during this night"
-        )
-        if dark_stats.get("fraction_accessible", 0.0) == 0.0:
-            dark_lines.append(
-                ":warning: No part of the localization reaches the airmass limit during this night."
-            )
+        dark_lines += _region_lines(dark_stats, dark_hours)
 
     links = site_links(config.links)
     blocks = [
@@ -314,12 +393,26 @@ def _observability_blocks(
         _section("\n".join(moon_lines)),
         _section("\n".join(dark_lines)),
     ]
+    if visibility is not None:
+        blocks.append(_section("\n".join(_visibility_lines(visibility))))
     if links:
         blocks.append(_section("*Site conditions*\n" + format_link_list(links)))
     return blocks
 
 
 # -------------------------------------------------------------------- public
+
+
+def _template_blocks(templates) -> list[dict[str, Any]]:
+    """Per-band share of the 50% and 90% probability on pre-event exposures."""
+    lines = [f"*DECam template coverage* (exposures from nights before {templates.cutoff_nite})"]
+    for band in templates.bands:
+        p50 = band.prob_covered.get(0.5, 0.0)
+        p90 = band.prob_covered.get(0.9, 0.0)
+        lines.append(
+            f"`{band.band}` {p50:.0%} of the 50% / {p90:.0%} of the 90% probability ({band.n_exposures} exp.)"
+        )
+    return [_section("\n".join(lines)), _context(f"From {templates.catalog}, counting DECam's CCD layout.")]
 
 
 def build_trigger_blocks(
@@ -329,6 +422,8 @@ def build_trigger_blocks(
     dark_stats: dict[str, float] | None,
     config: Config,
     priority: PriorityAssessment | None = None,
+    templates=None,
+    visibility: FieldVisibility | None = None,
 ) -> list[dict[str, Any]]:
     """Build the Block Kit payload for a notice.
 
@@ -349,6 +444,12 @@ def build_trigger_blocks(
         Output of `decam_chatterbox.priority.assess_priority`. Adds a
         high-priority badge to the header and a "why" line beneath it when
         given; omitted entirely when None.
+    templates : `decam_chatterbox.astro.templates.TemplateCoverage`, optional
+        Pre-event DECam template coverage, per band.
+    visibility : `FieldVisibility`, optional
+        When the field is up during the night, from
+        `decam_chatterbox.astro.visibility.field_visibility`. That section is
+        omitted when None.
 
     Returns
     -------
@@ -368,13 +469,17 @@ def build_trigger_blocks(
     if events is not None and dark_hours is not None:
         blocks.append(_divider())
         blocks += _observability_blocks(trigger, events, dark_hours, dark_stats, config)
+    if templates is not None and templates.bands:
+        blocks.append(_divider())
+        blocks += _template_blocks(templates)
 
     footer = []
     if trigger.localization is not None:
         footer.append(f"Localization source: {trigger.localization.provenance}.")
     footer.append(f"Notice created {trigger.time_created}.")
     footer.append(
-        "This message reports the alert as received; it makes no observing-strategy recommendation."
+        "This message reports the alert as received. An observing strategy, when one is run for this "
+        "event, follows in this thread."
     )
     link = gracedb_link(trigger.superevent_id, trigger.gracedb_url)
     footer.append(format_link_list([("GraceDB", link)]))
@@ -384,6 +489,150 @@ def build_trigger_blocks(
     if len(blocks) > 50:
         logger.warning("Trimming %d blocks to Slack's limit of 50", len(blocks))
         blocks = blocks[:49] + [_context("_Message truncated._")]
+    return blocks
+
+
+def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, Any]]:
+    """The thread reply listing the DECam pointings chosen for a trigger.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plan is for.
+    plan : `decam_chatterbox.strategy.pointings.PointingPlan`
+        The chosen fields.
+    out_dir : `pathlib.Path`
+        Where the plan was saved, quoted so it can be found on disk.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    lines = [
+        f":telescope: *Observing strategy for {trigger.superevent_id}* (`{trigger.alert_type}`)",
+        f"*{plan.n_pointings} DECam pointings* chosen with gwemopt (DECam tessellation"
+        f"{', CCD footprint with chip gaps' if plan.chip_gaps else ''}), covering "
+        f"*{plan.covered_prob:.1%}* of the localization probability "
+        f"(target {plan.credible_level:.0%}).",
+    ]
+    if not plan.reached_target:
+        why = []
+        if plan.unreachable_prob > 0.01:
+            why.append(
+                f"{plan.unreachable_prob:.0%} of the probability is north of Dec {plan.max_dec_deg:+.0f}"
+            )
+        else:
+            why.append("strategy.max_pointings was reached")
+        lines.append(f":warning: Target not reached: {'; '.join(why)}.")
+    if plan.n_pointings:
+        top = ", ".join(f"({ra:.2f}, {dec:+.2f})" for ra, dec in list(zip(plan.ra_deg, plan.dec_deg))[:5])
+        more = " ..." if plan.n_pointings > 5 else ""
+        lines.append(f"Highest-probability fields (RA, Dec): {top}{more}")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            f"Selection order is most new probability first, not an observing order. "
+            f"Saved to `{out_dir}`. Proposed automatically; check it before sending anything to the "
+            "telescope."
+        )
+    )
+    return blocks
+
+
+def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dict[str, Any]]:
+    """The thread reply summarizing every OneRing plan.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    results : `list` [`decam_chatterbox.strategy.onering.OneRingResult`]
+        One per band/pass configuration, failures included.
+    config : `decam_chatterbox.config.OneRingConfig`
+        For the exposure time and dither.
+    out_dir : `pathlib.Path`
+        Where the plans were saved.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    ok = [r for r in results if r.ok]
+    lines = [
+        f":world_map: *OneRing observing plans for {trigger.superevent_id}*: {len(ok)} of {len(results)} "
+        f"configurations, {config.exptime_s:g} s per band, second pass dithered by "
+        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg."
+    ]
+    if ok:
+        header = f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'P(loc)':>6}  window (UTC)"
+        rows = [header]
+        for r in ok:
+            window = r.window
+            span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
+            prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
+            rows.append(
+                f"{r.name:<12} {r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {prob:>6}  {span}"
+            )
+        lines.append("```" + "\n".join(rows) + "```")
+        capped = {
+            round(r.prob_outer, 3)
+            for r in ok
+            if r.prob_outer is not None and r.prob_outer < config.prob_outer - 1e-6
+        }
+        if capped:
+            lines.append(
+                f"OneRing's outer probability level was capped at {min(capped):.0%}: the gwemopt pointings "
+                "cover no more than that by OneRing's own measure."
+            )
+    failed = [r for r in results if not r.ok]
+    if failed:
+        lines.append("*Not planned:* " + "; ".join(f"{r.name}: {r.error or 'no visits'}" for r in failed[:6]))
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
+            f"time. One CTIO JSON per plan, plus strategies.json, saved to `{out_dir}`. Animated GIFs follow."
+        )
+    )
+    return blocks
+
+
+def build_airmass_blocks(
+    trigger: Trigger, rows, days: float, sun_alt_limit_deg: float
+) -> list[dict[str, Any]]:
+    """The thread reply with the best time to observe each plan, per night.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    rows : `list` [`tuple`]
+        Per plan: its name, and a list with, per night, the time
+        (`~astropy.time.Time`) of lowest median airmass and that airmass.
+    days : `float`
+        Length of the window plotted.
+    sun_alt_limit_deg : `float`
+        Sun altitude defining night.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    lines = [
+        f":clock3: *Airmass from CTIO for {trigger.superevent_id}*, next {days:g} days: best time each night "
+        f"(lowest median airmass of the plan's pointings, Sun below {sun_alt_limit_deg:g} deg)."
+    ]
+    table = []
+    for name, nights in rows:
+        cells = [f"{when.utc.strftime('%m-%d %H:%M')} X={value:.2f}" for when, value in nights] or [
+            "not observable"
+        ]
+        table.append(f"{name:<12} " + "  |  ".join(cells))
+    lines.append("```" + "\n".join(table) + "```")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context("Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan.")
+    )
     return blocks
 
 
