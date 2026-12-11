@@ -22,6 +22,8 @@ __all__ = [
     "EnrichConfig",
     "PriorityConfig",
     "HeartbeatConfig",
+    "StrategyConfig",
+    "OneRingConfig",
     "PathsConfig",
     "LinksConfig",
     "load_config",
@@ -210,6 +212,96 @@ class HeartbeatConfig:
 
 
 @dataclass
+class StrategyConfig:
+    """Automatic DECam observing strategy for an event we trigger on.
+
+    Unlike everything else decam-chatterbox posts, a strategy is a proposal
+    for what to observe, so it runs only for an alert that clears `trigger`.
+    The plan is posted as a reply in the alert's own thread, and also saved
+    under ``paths.work_dir/strategy/{superevent_id}/{alert_type}/``.
+    ``decam-chatterbox strategy NOTICE`` runs it by hand for any notice,
+    regardless of `trigger` -- the "we decided to trigger on this" path.
+    """
+
+    enabled: bool = True
+    #: When to run automatically: ``high_priority`` (the alert met every
+    #: `PriorityConfig` threshold), ``always`` (every alert with a
+    #: localization) or ``never`` (only ever by hand, with the CLI).
+    trigger: str = "high_priority"
+    #: Also run for mock/MDC and test superevents (which are never high
+    #: priority), to exercise the pipeline end to end on the hourly mock.
+    include_mock: bool = False
+    #: Pointings are chosen until this much probability is covered.
+    credible_level: float = 0.9
+    #: Resolution gwemopt rasterizes the skymap to for the selection.
+    nside: int = 256
+    #: Use gwemopt's CCD-level DECam footprint (chip gaps) rather than a
+    #: 1.1 deg radius circle.
+    chip_gaps: bool = True
+    #: Never choose a field north of this declination (CTIO is at -30.2 deg;
+    #: +30 transits at airmass 2).
+    max_dec_deg: float = 30.0
+    #: Hard limit on the number of fields.
+    max_pointings: int = 500
+    #: In `serve`, run the strategy on a background thread so the next alert
+    #: is not held up behind it.
+    background: bool = True
+    #: Post, after the plans, the airmass of each plan's pointings from CTIO
+    #: over the next `airmass_days` days, with the best time each night.
+    airmass_plots: bool = True
+    airmass_days: float = 3.0
+
+
+@dataclass
+class OneRingConfig:
+    """Ordering the strategy's pointings with Main-Injector's OneRing.
+
+    OneRing (``Main-Injector/python/OneRing.py``) runs in its own Python
+    environment -- it needs Main-Injector's modules, ``pyslalib``, ``pandas``
+    and the files under Main-Injector's ``data/`` -- so it is started as a
+    separate process with `python`, once per band/pass configuration, on the
+    pointings gwemopt chose. Its call to the DESGW website API is suppressed.
+    """
+
+    enabled: bool = True
+    #: Root of a Main-Injector checkout (the directory holding ``python/``
+    #: and ``data/``). Empty disables OneRing: the pointings are still posted.
+    main_injector_dir: str = ""
+    #: Interpreter of the environment Main-Injector runs in.
+    python: str = "python3"
+    #: ``$DATA_DIR`` for OneRing. Empty means ``{main_injector_dir}/data``.
+    data_dir: str = ""
+    #: Band sets to plan for; each is taken at every pointing in turn.
+    bands: list[str] = field(default_factory=lambda: ["griz", "gri", "gi", "gr", "ri", "iz", "riz"])
+    #: Numbers of passes to plan for. A second pass revisits each pointing
+    #: at `dither_deg`, at least three minutes after the first.
+    passes: list[int] = field(default_factory=lambda: [1, 2])
+    #: Exposure time per band, seconds.
+    exptime_s: float = 90.0
+    #: Second-pass offset (RA, Dec), degrees -- OneRing's own value.
+    dither_deg: list[float] = field(default_factory=lambda: [0.06389, 0.287436])
+    #: OneRing's inner and outer probability levels. The outer one is capped
+    #: at what the gwemopt pointings actually cover.
+    prob_inner: float = 0.5
+    prob_outer: float = 0.9
+    #: HEALPix resolution OneRing works at.
+    resolution: int = 64
+    #: Readout and filter-change overheads, seconds, counted between the
+    #: bands taken at one pointing (OneRing adds its own per-pointing
+    #: overhead and slew time on top).
+    readout_s: float = 20.6
+    filter_change_s: float = 8.0
+    #: Written into every exposure of the CTIO JSON.
+    propid: str = "propid"
+    program: str = "des gw"
+    #: OneRing runs at once, and how long one may take.
+    max_workers: int = 4
+    timeout_s: float = 1800.0
+    #: Post an animated GIF of each plan over the localization.
+    gifs: bool = True
+
+
+@dataclass
 class PathsConfig:
     """Filesystem locations for runtime state."""
 
@@ -245,6 +337,8 @@ class Config:
     enrich: EnrichConfig = field(default_factory=EnrichConfig)
     priority: PriorityConfig = field(default_factory=PriorityConfig)
     heartbeat: HeartbeatConfig = field(default_factory=HeartbeatConfig)
+    strategy: StrategyConfig = field(default_factory=StrategyConfig)
+    onering: OneRingConfig = field(default_factory=OneRingConfig)
     paths: PathsConfig = field(default_factory=PathsConfig)
     links: LinksConfig = field(default_factory=LinksConfig)
 

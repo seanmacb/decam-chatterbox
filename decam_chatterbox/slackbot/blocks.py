@@ -24,6 +24,9 @@ __all__ = [
     "build_trigger_blocks",
     "build_airmass_animation_blocks",
     "build_failure_blocks",
+    "build_pointings_blocks",
+    "build_onering_blocks",
+    "build_airmass_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -455,7 +458,8 @@ def build_trigger_blocks(
         footer.append(f"Localization source: {trigger.localization.provenance}.")
     footer.append(f"Notice created {trigger.time_created}.")
     footer.append(
-        "This message reports the alert as received; it makes no observing-strategy recommendation."
+        "This message reports the alert as received. An observing strategy, when one is run for this "
+        "event, follows in this thread."
     )
     link = gracedb_link(trigger.superevent_id, trigger.gracedb_url)
     footer.append(format_link_list([("GraceDB", link)]))
@@ -468,46 +472,148 @@ def build_trigger_blocks(
     return blocks
 
 
-def build_airmass_animation_blocks(
-    trigger: Trigger,
-    events: NightEvents,
-    mask_above: float,
-    sun_alt_limit_deg: float = -12.0,
-) -> list[dict[str, Any]]:
-    """The caption posted with the animated airmass map of night zero.
+def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, Any]]:
+    """The thread reply listing the DECam pointings chosen for a trigger.
 
     Parameters
     ----------
     trigger : `Trigger`
-        The alert, for what the contour is.
-    events : `NightEvents`
-        The night animated.
-    mask_above : `float`
-        Airmass above which the map is masked, stated so the grey is not a
-        mystery.
-    sun_alt_limit_deg : `float`
-        Sun altitude bounding the animated window.
+        The notice the plan is for.
+    plan : `decam_chatterbox.strategy.pointings.PointingPlan`
+        The chosen fields.
+    out_dir : `pathlib.Path`
+        Where the plan was saved, quoted so it can be found on disk.
 
     Returns
     -------
     blocks : `list` [`dict`]
     """
-    from astropy.time import Time
-
-    start, end = events.observing_window(sun_alt_limit_deg)
-    first, last = Time(start, format="mjd", scale="utc"), Time(end, format="mjd", scale="utc")
-    # The same contours as the dark-hours plot:
-    # `decam_chatterbox.plots.style.localization_levels`.
-    return [
-        _section(
-            f":movie_camera: *Airmass at CTIO through night zero* ({events.day_obs}) for "
-            f"{trigger.superevent_id}\n"
-            f"Each frame is the airmass of the whole sky at one moment, from {_clock(first)} to "
-            f"{_clock(last)} (Sun below {sun_alt_limit_deg:g} deg; UTC, Chile local in brackets). "
-            "Red: the localization's 50% and 90% credible regions, and its most probable position."
-            f" Grey is below the horizon or above airmass {mask_above:g}."
-        )
+    lines = [
+        f":telescope: *Observing strategy for {trigger.superevent_id}* (`{trigger.alert_type}`)",
+        f"*{plan.n_pointings} DECam pointings* chosen with gwemopt (DECam tessellation"
+        f"{', CCD footprint with chip gaps' if plan.chip_gaps else ''}), covering "
+        f"*{plan.covered_prob:.1%}* of the localization probability "
+        f"(target {plan.credible_level:.0%}).",
     ]
+    if not plan.reached_target:
+        why = []
+        if plan.unreachable_prob > 0.01:
+            why.append(
+                f"{plan.unreachable_prob:.0%} of the probability is north of Dec {plan.max_dec_deg:+.0f}"
+            )
+        else:
+            why.append("strategy.max_pointings was reached")
+        lines.append(f":warning: Target not reached: {'; '.join(why)}.")
+    if plan.n_pointings:
+        top = ", ".join(f"({ra:.2f}, {dec:+.2f})" for ra, dec in list(zip(plan.ra_deg, plan.dec_deg))[:5])
+        more = " ..." if plan.n_pointings > 5 else ""
+        lines.append(f"Highest-probability fields (RA, Dec): {top}{more}")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            f"Selection order is most new probability first, not an observing order. "
+            f"Saved to `{out_dir}`. Proposed automatically; check it before sending anything to the "
+            "telescope."
+        )
+    )
+    return blocks
+
+
+def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dict[str, Any]]:
+    """The thread reply summarizing every OneRing plan.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    results : `list` [`decam_chatterbox.strategy.onering.OneRingResult`]
+        One per band/pass configuration, failures included.
+    config : `decam_chatterbox.config.OneRingConfig`
+        For the exposure time and dither.
+    out_dir : `pathlib.Path`
+        Where the plans were saved.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    ok = [r for r in results if r.ok]
+    lines = [
+        f":world_map: *OneRing observing plans for {trigger.superevent_id}*: {len(ok)} of {len(results)} "
+        f"configurations, {config.exptime_s:g} s per band, second pass dithered by "
+        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg."
+    ]
+    if ok:
+        header = f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'P(loc)':>6}  window (UTC)"
+        rows = [header]
+        for r in ok:
+            window = r.window
+            span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
+            prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
+            rows.append(
+                f"{r.name:<12} {r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {prob:>6}  {span}"
+            )
+        lines.append("```" + "\n".join(rows) + "```")
+        capped = {
+            round(r.prob_outer, 3)
+            for r in ok
+            if r.prob_outer is not None and r.prob_outer < config.prob_outer - 1e-6
+        }
+        if capped:
+            lines.append(
+                f"OneRing's outer probability level was capped at {min(capped):.0%}: the gwemopt pointings "
+                "cover no more than that by OneRing's own measure."
+            )
+    failed = [r for r in results if not r.ok]
+    if failed:
+        lines.append("*Not planned:* " + "; ".join(f"{r.name}: {r.error or 'no visits'}" for r in failed[:6]))
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context(
+            "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
+            f"time. One CTIO JSON per plan, plus strategies.json, saved to `{out_dir}`. Animated GIFs follow."
+        )
+    )
+    return blocks
+
+
+def build_airmass_blocks(
+    trigger: Trigger, rows, days: float, sun_alt_limit_deg: float
+) -> list[dict[str, Any]]:
+    """The thread reply with the best time to observe each plan, per night.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice the plans are for.
+    rows : `list` [`tuple`]
+        Per plan: its name, and a list with, per night, the time
+        (`~astropy.time.Time`) of lowest median airmass and that airmass.
+    days : `float`
+        Length of the window plotted.
+    sun_alt_limit_deg : `float`
+        Sun altitude defining night.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    lines = [
+        f":clock3: *Airmass from CTIO for {trigger.superevent_id}*, next {days:g} days: best time each night "
+        f"(lowest median airmass of the plan's pointings, Sun below {sun_alt_limit_deg:g} deg)."
+    ]
+    table = []
+    for name, nights in rows:
+        cells = [f"{when.utc.strftime('%m-%d %H:%M')} X={value:.2f}" for when, value in nights] or [
+            "not observable"
+        ]
+        table.append(f"{name:<12} " + "  |  ".join(cells))
+    lines.append("```" + "\n".join(table) + "```")
+    blocks = [_section("\n".join(lines))]
+    blocks.append(
+        _context("Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan.")
+    )
+    return blocks
 
 
 def build_failure_blocks(

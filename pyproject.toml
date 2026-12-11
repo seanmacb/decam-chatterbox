@@ -31,6 +31,11 @@ scimma = [
     "hop-client>=0.11.0",
     "fastavro",
 ]
+# Automatic observing strategy for an event we trigger on.
+strategy = [
+    "gwemopt",
+    "scipy",
+]
 slack = [
     "slack-sdk",
 ]

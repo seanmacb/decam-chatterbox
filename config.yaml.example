@@ -133,6 +133,65 @@ heartbeat:
   # Seconds between posts. 3600 is hourly.
   interval_s: 3600.0
 
+strategy:
+  # Automatic DECam observing strategy, for an event we trigger on. The plan
+  # is posted as a reply in the alert's thread and saved under
+  # paths.work_dir/strategy/<superevent>/<alert type>/. Needs the `strategy`
+  # extra (gwemopt). `decam-chatterbox strategy NOTICE` runs it by hand for
+  # any notice, whatever `trigger` says.
+  enabled: true
+  # high_priority: when the alert meets every `priority` threshold above.
+  # always:        every alert with a localization.
+  # never:         only by hand, with `decam-chatterbox strategy`.
+  trigger: high_priority
+  # Also run for mock/MDC and test events (never high priority), e.g. to
+  # rehearse the pipeline on the hourly mock alert.
+  include_mock: false
+  # Pointings are chosen, from gwemopt's DECam tessellation, until this much
+  # of the localization probability is covered.
+  credible_level: 0.9
+  nside: 256
+  # gwemopt's CCD-level DECam footprint (with chip gaps) instead of a circle.
+  chip_gaps: true
+  # Never choose a field north of this (+30 transits at airmass 2 at CTIO).
+  max_dec_deg: 30.0
+  max_pointings: 500
+  # `serve` only: run the strategy on a background thread so the next alert
+  # is not held up behind it.
+  background: true
+  # After the plans, post the airmass of each plan's pointings from CTIO over
+  # the next `airmass_days` days, with the best (lowest median airmass) time
+  # in each night's dark time. Uses dark_hours.airmass_limit and
+  # dark_hours.sun_alt_limit_deg.
+  airmass_plots: true
+  airmass_days: 3
+
+onering:
+  # Order the strategy's pointings with Main-Injector's OneRing, once per
+  # band set x number of passes, and post each plan (an animated GIF over the
+  # localization) to the alert's thread. Each plan is saved as a CTIO JSON.
+  # OneRing runs as a separate process in Main-Injector's own environment
+  # (pyslalib, pandas, its data/ files); its post to the DESGW website API
+  # is suppressed. Leave main_injector_dir empty to post the pointings only.
+  enabled: true
+  main_injector_dir: ""          # e.g. /data/des70.a/data/desgw/O4/Main-Injector-O4b
+  python: python3                # the Main-Injector environment's interpreter
+  data_dir: ""                   # $DATA_DIR; empty means <main_injector_dir>/data
+  bands: [griz, gri, gi, gr, ri, iz, riz]
+  passes: [1, 2]
+  exptime_s: 90.0                # per band
+  dither_deg: [0.06389, 0.287436]  # second-pass offset (RA, Dec)
+  prob_inner: 0.5
+  prob_outer: 0.9                # capped at what the gwemopt pointings cover
+  resolution: 64
+  readout_s: 20.6
+  filter_change_s: 8.0
+  propid: "propid"
+  program: "des gw"
+  max_workers: 4
+  timeout_s: 1800.0
+  gifs: true
+
 paths:
   work_dir: ~/.decam-chatterbox/work
 

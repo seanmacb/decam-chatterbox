@@ -158,6 +158,7 @@ class SlackPoster:
         mention: bool = False,
         files: list[Path | str] | None = None,
         label: str = "post",
+        thread_ts: str | None = None,
     ) -> PostedMessage:
         """Post a message and optionally attach files in its thread.
 
@@ -181,10 +182,15 @@ class SlackPoster:
             Image paths to upload into the message's thread.
         label : `str`
             Name used for the offline payload file.
+        thread_ts : `str`, optional
+            Post as a reply in this message's thread (with `channel` set to
+            that message's channel), and upload `files` into the same thread.
 
         Returns
         -------
         posted : `PostedMessage`
+            For a threaded reply, ``ts`` is still the *parent's*, so further
+            replies can keep going to the same thread.
         """
         channel = channel or self.channel_for(is_test)
         tags = self._mention_tags() if mention else ""
@@ -200,9 +206,12 @@ class SlackPoster:
             ]
 
         if self.offline:
-            return self._write_offline(channel, blocks, text, files, label)
+            posted = self._write_offline(channel, blocks, text, files, label)
+            posted.ts = thread_ts
+            return posted
 
         client = self._get_client()
+        extra = {"thread_ts": thread_ts} if thread_ts else {}
         response = client.chat_postMessage(
             channel=channel,
             text=text,
@@ -211,8 +220,9 @@ class SlackPoster:
             icon_emoji=self.config.slack.icon_emoji,
             unfurl_links=False,
             unfurl_media=False,
+            **extra,
         )
-        ts = response.get("ts")
+        ts = thread_ts or response.get("ts")
         posted = PostedMessage(channel=response.get("channel", channel), ts=ts)
         logger.info("Posted to %s (ts=%s)", posted.channel, ts)
 

@@ -62,6 +62,14 @@ CAPABILITIES: tuple[Capability, ...] = (
         extra="gw",
     ),
     Capability(
+        name="gwemopt",
+        modules=("gwemopt",),
+        install="gwemopt",
+        purpose="choosing DECam pointings for the observing strategy (DECam tessellation and footprint)",
+        consequence="no observing strategy; the alert itself is still posted",
+        extra="strategy",
+    ),
+    Capability(
         name="slack",
         modules=("slack_sdk",),
         install="slack-sdk",
