@@ -653,20 +653,27 @@ def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, An
     """
     lines = [
         f":telescope: *Observing strategy for {trigger.superevent_id}* (`{trigger.alert_type}`)",
-        f"*{plan.n_pointings} DECam pointings* chosen with gwemopt (DECam tessellation"
-        f"{', CCD footprint with chip gaps' if plan.chip_gaps else ''}), covering "
-        f"*{plan.covered_prob:.1%}* of the localization probability "
-        f"(target {plan.credible_level:.0%}).",
+        f"*{plan.n_pointings} DECam pointings* on gwemopt's DECam tessellation, covering the "
+        f"{plan.credible_level:.0%} credible region ({plan.region_area_deg2:,.0f} deg^2): "
+        f"*{plan.region_prob_covered:.1%}* of its probability, *{plan.region_area_covered:.1%}* of its "
+        f"area (target {plan.region_fill:.0%} of its probability).",
     ]
-    if not plan.reached_target:
-        why = []
-        if plan.unreachable_prob > 0.01:
-            why.append(
-                f"{plan.unreachable_prob:.0%} of the probability is north of Dec {plan.max_dec_deg:+.0f}"
-            )
-        else:
-            why.append("strategy.max_pointings was reached")
-        lines.append(f":warning: Target not reached: {'; '.join(why)}.")
+    if plan.chip_gaps and plan.region_prob_covered - plan.region_prob_single_pass > 0.005:
+        lines.append(
+            f"_Coverage is of the fields' outlines. One undithered pass images "
+            f"{plan.region_prob_single_pass:.0%} of the region's probability; the rest falls in DECam's "
+            "chip gaps, which a dithered second pass fills._"
+        )
+    if plan.region_unreachable > 0.01:
+        lines.append(
+            f":warning: {plan.region_unreachable:.0%} of the region's probability is north of Dec "
+            f"{plan.max_dec_deg:+.0f}, out of reach."
+        )
+    if not plan.reached_target and plan.n_pointings:
+        lines.append(
+            f":warning: Target not reached ({plan.selected_fill:.0%} of the reachable region): "
+            "strategy.max_pointings was reached, or the last fields added almost nothing."
+        )
     if plan.n_pointings:
         top = ", ".join(f"({ra:.2f}, {dec:+.2f})" for ra, dec in list(zip(plan.ra_deg, plan.dec_deg))[:5])
         more = " ..." if plan.n_pointings > 5 else ""

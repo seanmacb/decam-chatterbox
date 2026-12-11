@@ -27,6 +27,7 @@ __all__ = [
     "CCD_CORNERS_DEG",
     "CCD_NUMBERS",
     "FOOTPRINT_RADIUS_DEG",
+    "GAP_FILL_DEG",
     "ccd_polygons",
     "offsets_from_boresight",
     "pixels_in_footprint",
@@ -116,6 +117,13 @@ _X_MAX = CCD_CORNERS_DEG[..., 0].max(axis=1)
 _Y_MIN = CCD_CORNERS_DEG[..., 1].min(axis=1)
 _Y_MAX = CCD_CORNERS_DEG[..., 1].max(axis=1)
 
+#: Half-width added to each CCD to close the chip gaps (40-47 arcsec between
+#: columns, 52-55 between rows): 30 arcsec a side closes every gap. The
+#: filled outline is ~15% larger than the CCDs alone (~13% is the gaps, the
+#: rest the 30 arcsec added around the edge). The two dead CCDs, on the
+#: outer edge, stay as notches -- no dither fills them.
+GAP_FILL_DEG = 30.0 / 3600.0
+
 
 def _rotation_matrices(ra_deg, dec_deg) -> np.ndarray:
     """Rotations taking the boresight frame's origin to each (RA, Dec).
@@ -199,10 +207,12 @@ def offsets_from_boresight(ra_deg, dec_deg, point_ra_deg, point_dec_deg) -> tupl
     return x, y
 
 
-def pixels_in_footprint(nside: int, ra_deg: float, dec_deg: float, nest: bool = False) -> np.ndarray:
+def pixels_in_footprint(
+    nside: int, ra_deg: float, dec_deg: float, nest: bool = False, fill_gaps: bool = False
+) -> np.ndarray:
     """HEALPix pixels whose centres fall on a DECam CCD for one pointing.
 
-    Chip gaps and the two missing CCDs are respected.
+    Chip gaps and the two missing CCDs are respected, unless `fill_gaps`.
 
     Parameters
     ----------
@@ -214,19 +224,27 @@ def pixels_in_footprint(nside: int, ra_deg: float, dec_deg: float, nest: bool = 
         Boresight position.
     nest : `bool`
         Return NESTED rather than RING indices.
+    fill_gaps : `bool`
+        Treat the chip gaps as covered: the outline a dithered pair of
+        exposures fills, for choosing fields without chasing the gaps.
 
     Returns
     -------
     pixels : `numpy.ndarray`
     """
+    m = GAP_FILL_DEG if fill_gaps else 0.0
     vec = hp.ang2vec(ra_deg, dec_deg, lonlat=True)
-    candidates = hp.query_disc(nside, vec, np.radians(FOOTPRINT_RADIUS_DEG), inclusive=True, nest=nest)
+    radius = np.radians(FOOTPRINT_RADIUS_DEG + 2 * m)
+    candidates = hp.query_disc(nside, vec, radius, inclusive=True, nest=nest)
     if candidates.size == 0:
         return candidates
     pra, pdec = hp.pix2ang(nside, candidates, nest=nest, lonlat=True)
     x, y = offsets_from_boresight(ra_deg, dec_deg, pra, pdec)
     inside = (
-        (x[:, None] >= _X_MIN) & (x[:, None] <= _X_MAX) & (y[:, None] >= _Y_MIN) & (y[:, None] <= _Y_MAX)
+        (x[:, None] >= _X_MIN - m)
+        & (x[:, None] <= _X_MAX + m)
+        & (y[:, None] >= _Y_MIN - m)
+        & (y[:, None] <= _Y_MAX + m)
     ).any(axis=1)
     return candidates[inside]
 

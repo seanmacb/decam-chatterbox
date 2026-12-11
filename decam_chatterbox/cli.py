@@ -193,8 +193,9 @@ def _cmd_strategy(args: argparse.Namespace, config: Config) -> int:
     print(f"Strategy for {trigger.superevent_id} ({trigger.alert_type}) in {report.elapsed_s:.1f} s")
     if report.plan is not None:
         print(
-            f"  {report.plan.n_pointings} pointings covering {report.plan.covered_prob:.1%} "
-            f"of the probability"
+            f"  {report.plan.n_pointings} pointings covering {report.plan.region_prob_covered:.1%} of the "
+            f"probability and {report.plan.region_area_covered:.1%} of the area of the "
+            f"{report.plan.credible_level:.0%} region"
         )
     for path in report.files + report.plots:
         print(f"  wrote: {path}")

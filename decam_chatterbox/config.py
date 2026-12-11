@@ -311,12 +311,17 @@ class StrategyConfig:
     #: Also run for mock/MDC and test superevents (which are never high
     #: priority), to exercise the pipeline end to end on the hourly mock.
     include_mock: bool = False
-    #: Pointings are chosen until this much probability is covered.
+    #: The credible region the pointings cover. Probability outside it does
+    #: not count toward the selection.
     credible_level: float = 0.9
+    #: Pointings are added until this share of the region's probability
+    #: (the part south of `max_dec_deg`) is covered.
+    region_fill: float = 0.99
     #: Resolution gwemopt rasterizes the skymap to for the selection.
     nside: int = 256
-    #: Use gwemopt's CCD-level DECam footprint (chip gaps) rather than a
-    #: 1.1 deg radius circle.
+    #: Also report what one undithered pass images, with DECam's chip gaps
+    #: uncovered. Fields are always chosen with the gaps filled, since the
+    #: dithered second pass covers them.
     chip_gaps: bool = True
     #: Never choose a field north of this declination (CTIO is at -30.2 deg;
     #: +30 transits at airmass 2).

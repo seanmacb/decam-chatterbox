@@ -164,6 +164,7 @@ def run_strategy(
             chip_gaps=cfg.chip_gaps,
             max_dec_deg=cfg.max_dec_deg,
             max_pointings=cfg.max_pointings,
+            region_fill=cfg.region_fill,
         )
         report.plan = plan
         report.files.append(plan.write_json(out_dir / "pointings.json"))
@@ -183,8 +184,9 @@ def run_strategy(
                     plan.dec_deg,
                     out_dir / f"{trigger.superevent_id}_pointings.png",
                     title=(
-                        f"{trigger.superevent_id} ({trigger.alert_type}): {plan.n_pointings} DECam pointings "
-                        f"from gwemopt, {plan.covered_prob:.0%} of the probability"
+                        f"{trigger.superevent_id} ({trigger.alert_type}): {plan.n_pointings} DECam "
+                        f"pointings over the {plan.credible_level:.0%} region, "
+                        f"{plan.region_area_covered:.0%} of its area"
                     ),
                 )
             )
