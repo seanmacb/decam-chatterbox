@@ -16,3 +16,5 @@ config.local.yaml
 
 # Downloaded sample alerts (scripts/fetch_samples.py re-creates these).
 tests/data/samples/
+
+.claude

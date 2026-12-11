@@ -65,6 +65,7 @@ def make_notice(
     skymap_bytes: bytes | None = None,
     skymap_encoding: str = "base64",
     external_coinc: dict | None = None,
+    mchirp_source: dict | None = None,
 ) -> dict:
     """Build a notice matching the IGWN alert schema.
 
@@ -94,6 +95,8 @@ def make_notice(
         "duration": None,
         "central_frequency": None,
     }
+    if mchirp_source is not None:
+        event["mchirp_source"] = mchirp_source
     if skymap_bytes is not None:
         if skymap_encoding == "base64":
             event["skymap"] = base64.b64encode(skymap_bytes).decode()
@@ -161,4 +164,11 @@ def config(tmp_path):
     cfg.paths.work_dir = str(tmp_path / "work")
     # Tests must never reach the network.
     cfg.enrich.gracedb = False
+    # Nor read the real exposure list from the home directory.
+    cfg.templates.enabled = False
+    # The strategy has tests of its own; everywhere else it would only add
+    # gwemopt's runtime to every high-priority notice.
+    cfg.strategy.enabled = False
+    # Tens of seconds of rendering; the tests that want it say so.
+    cfg.airmass_animation.enabled = False
     return cfg

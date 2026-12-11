@@ -28,7 +28,7 @@ from ..astro.skymap import (
     read_notice_skymap,
     save_notice_skymap,
 )
-from ..models import ExternalCoincidence, Trigger
+from ..models import ChirpMassBins, ExternalCoincidence, Trigger
 
 __all__ = ["decode_notice", "load_record_file"]
 
@@ -99,6 +99,23 @@ def _decode_external_coinc(raw: Any) -> ExternalCoincidence | None:
         time_sky_position_coincidence_far_hz=_float_or_none(raw.get("time_sky_position_coincidence_far")),
         has_combined_skymap=bool(raw.get("combined_skymap")),
     )
+
+
+def _decode_mchirp(raw: Any) -> ChirpMassBins | None:
+    """``event.mchirp_source``, or None when absent or malformed.
+
+    A malformed value loses only the chirp mass, never the notice.
+    """
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ChirpMassBins(
+            bin_edges=[float(x) for x in raw["bin_edges"]],
+            probabilities=[float(x) for x in raw["probabilities"]],
+        )
+    except Exception as exc:
+        logger.warning("Ignoring malformed mchirp_source: %s", exc)
+        return None
 
 
 def _raw_without_binary_payloads(record: dict[str, Any]) -> dict[str, Any]:
@@ -173,6 +190,7 @@ def decode_notice(
         duration_s=_float_or_none(event.get("duration")),
         central_frequency_hz=_float_or_none(event.get("central_frequency")),
         external_coinc=_decode_external_coinc(record.get("external_coinc")),
+        mchirp_source=_decode_mchirp(event.get("mchirp_source")),
         event_time=_parse_time(event.get("time")),
         received_at=Time.now() if received_at is None else received_at,
         raw=_raw_without_binary_payloads(record),
