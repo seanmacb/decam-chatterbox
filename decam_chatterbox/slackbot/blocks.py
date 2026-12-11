@@ -14,6 +14,7 @@ import numpy as np
 
 from ..astro.almanac import CTIO_TZ, NightEvents, format_time, moon_separation_deg
 from ..astro.darkhours import DarkHoursMap
+from ..astro.visibility import MAJORITY, FieldVisibility, Window
 from ..config import Config
 from ..links import format_link_list, gracedb_link, site_links
 from ..models import Trigger
@@ -21,6 +22,7 @@ from ..priority import PriorityAssessment
 
 __all__ = [
     "build_trigger_blocks",
+    "build_airmass_animation_blocks",
     "build_failure_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
@@ -250,12 +252,101 @@ def _localization_blocks(trigger: Trigger) -> list[dict[str, Any]]:
 # ------------------------------------------------------------- observability
 
 
+def _region_lines(dark_stats: dict[str, float], dark_hours: DarkHoursMap) -> list[str]:
+    """How much of the credible region DECam can reach tonight.
+
+    Probability and area are reported separately because neither implies the
+    other: the densest part of a region can be up while most of its sky is
+    not, or the reverse. Both are fractions of the credible region itself,
+    not of the whole map, whose faint tails cover most of the sky.
+    """
+    level = dark_stats.get("credible_level", 0.9)
+    area = dark_stats.get("region_area_deg2", float("nan"))
+    lines = [
+        f"*Within the {level:.0%} localization* ({_fmt(area, ',.0f', ' deg^2')}): "
+        f"max {_fmt(dark_stats.get('max_hours'), '.2f', ' h')}, "
+        f"mean {_fmt(dark_stats.get('mean_hours'), '.2f', ' h')}, "
+        f"probability-weighted mean {_fmt(dark_stats.get('weighted_mean_hours'), '.2f', ' h')} accessible"
+    ]
+    probability = dark_stats.get("probability_accessible", 0.0)
+    area_fraction = dark_stats.get("area_accessible", 0.0)
+    lines.append(
+        f"Reaches airmass < {dark_hours.airmass_limit:g} at some point during this night: "
+        f"probability *{probability:.1%}*  |  area {area_fraction:.1%} "
+        f"({_fmt(dark_stats.get('area_accessible_deg2'), ',.0f', ' deg^2')})"
+    )
+    lines.append(
+        f"_Both are of the region itself, which holds "
+        f"{_fmt(dark_stats.get('region_probability'), '.1%')} of the total probability, so a fully "
+        "accessible region reads 100%. Both are given because neither implies the other._"
+    )
+    if probability == 0.0 and area_fraction == 0.0:
+        lines.append(":warning: No part of the localization reaches the airmass limit during this night.")
+def _clock(t) -> str:
+    """``HH:MM UTC [HH:MM Chile]``, undated: the night is stated above."""
+    return f"{t.utc.strftime('%H:%M')} UTC [{format_time(t, CTIO_TZ)}]"
+
+
+def _span(window: Window) -> str:
+    """A window as ``start -> end (h)``, noting dusk or dawn bounds."""
+    start = _clock(window.start) + (" _(dusk)_" if window.starts_at_dusk else "")
+    end = _clock(window.end) + (" _(dawn)_" if window.ends_at_dawn else "")
+    return f"{start}  ->  {end}  ({window.hours:.1f} h)"
+
+
+def _visibility_lines(visibility: FieldVisibility) -> list[str]:
+    """When the field is up, from the most probable position and from the
+    credible region as a whole.
+
+    The two answer different questions. The most probable position gives one
+    clean window, which is what an observer reads first; the region says how
+    much of an extended localization is reachable at once, which for a large
+    GW map is often the number that matters.
+    """
+    lines = [
+        f"*When the field is visible* (airmass < {visibility.airmass_limit:g}, altitude > "
+        f"{visibility.altitude_limit_deg:.0f} deg, Sun < {visibility.sun_alt_limit_deg:g} deg; "
+        f"UTC, Chile local in brackets)"
+    ]
+
+    if visibility.peak is None:
+        lines.append(
+            ":warning: The most probable position never reaches the airmass limit during this night."
+        )
+    elif visibility.peak.whole_night:
+        lines.append(f"Most probable position: up all night ({visibility.peak.hours:.1f} h)")
+    else:
+        lines.append(f"Most probable position: {_span(visibility.peak)}")
+    if visibility.peak_highest_time is not None and visibility.peak is not None:
+        lines.append(
+            f"Highest at {_clock(visibility.peak_highest_time)}, altitude "
+            f"{visibility.peak_highest_altitude_deg:.0f} deg"
+        )
+
+    if visibility.any_part is None:
+        lines.append(":warning: No part of the credible region is up at any time during this night.")
+        return lines
+
+    lines.append(f"Any part of the credible region: {_span(visibility.any_part)}")
+    if visibility.most is not None:
+        lines.append(f"Most of it (over {MAJORITY:.0%} of its probability): {_span(visibility.most)}")
+    else:
+        lines.append(f"There is no time at which over {MAJORITY:.0%} of its probability is up.")
+    if visibility.best_time is not None:
+        lines.append(
+            f"Best at {_clock(visibility.best_time)}, with "
+            f"{visibility.best_fraction:.0%} of the region's probability up"
+        )
+    return lines
+
+
 def _observability_blocks(
     trigger: Trigger,
     events: NightEvents,
     dark_hours: DarkHoursMap,
     dark_stats: dict[str, float] | None,
     config: Config,
+    visibility: FieldVisibility | None = None,
 ) -> list[dict[str, Any]]:
     def span(start, end, hours: float, label: str) -> str:
         return (
@@ -289,22 +380,7 @@ def _observability_blocks(
         f"{dark_hours.window_hours:.2f} h available tonight",
     ]
     if dark_stats is not None:
-        within = (
-            f"Within the localization: max {_fmt(dark_stats.get('max_hours'), '.2f', ' h')}, "
-            f"mean {_fmt(dark_stats.get('mean_hours'), '.2f', ' h')}"
-        )
-        weighted = dark_stats.get("weighted_mean_hours")
-        if weighted is not None and np.isfinite(weighted):
-            within += f", probability-weighted mean {weighted:.2f} h"
-        dark_lines.append(within)
-        dark_lines.append(
-            f"{dark_stats.get('fraction_accessible', 0.0):.0%} of the region reaches airmass < "
-            f"{dark_hours.airmass_limit:g} at some point during this night"
-        )
-        if dark_stats.get("fraction_accessible", 0.0) == 0.0:
-            dark_lines.append(
-                ":warning: No part of the localization reaches the airmass limit during this night."
-            )
+        dark_lines += _region_lines(dark_stats, dark_hours)
 
     links = site_links(config.links)
     blocks = [
@@ -312,6 +388,8 @@ def _observability_blocks(
         _section("\n".join(moon_lines)),
         _section("\n".join(dark_lines)),
     ]
+    if visibility is not None:
+        blocks.append(_section("\n".join(_visibility_lines(visibility))))
     if links:
         blocks.append(_section("*Site conditions*\n" + format_link_list(links)))
     return blocks
@@ -327,6 +405,7 @@ def build_trigger_blocks(
     dark_stats: dict[str, float] | None,
     config: Config,
     priority: PriorityAssessment | None = None,
+    visibility: FieldVisibility | None = None,
 ) -> list[dict[str, Any]]:
     """Build the Block Kit payload for a notice.
 
@@ -347,6 +426,10 @@ def build_trigger_blocks(
         Output of `decam_chatterbox.priority.assess_priority`. Adds a
         high-priority badge to the header and a "why" line beneath it when
         given; omitted entirely when None.
+    visibility : `FieldVisibility`, optional
+        When the field is up during the night, from
+        `decam_chatterbox.astro.visibility.field_visibility`. That section is
+        omitted when None.
 
     Returns
     -------
@@ -365,7 +448,7 @@ def build_trigger_blocks(
     blocks += _localization_blocks(trigger)
     if events is not None and dark_hours is not None:
         blocks.append(_divider())
-        blocks += _observability_blocks(trigger, events, dark_hours, dark_stats, config)
+        blocks += _observability_blocks(trigger, events, dark_hours, dark_stats, config, visibility)
 
     footer = []
     if trigger.localization is not None:
@@ -383,6 +466,48 @@ def build_trigger_blocks(
         logger.warning("Trimming %d blocks to Slack's limit of 50", len(blocks))
         blocks = blocks[:49] + [_context("_Message truncated._")]
     return blocks
+
+
+def build_airmass_animation_blocks(
+    trigger: Trigger,
+    events: NightEvents,
+    mask_above: float,
+    sun_alt_limit_deg: float = -12.0,
+) -> list[dict[str, Any]]:
+    """The caption posted with the animated airmass map of night zero.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The alert, for what the contour is.
+    events : `NightEvents`
+        The night animated.
+    mask_above : `float`
+        Airmass above which the map is masked, stated so the grey is not a
+        mystery.
+    sun_alt_limit_deg : `float`
+        Sun altitude bounding the animated window.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+    """
+    from astropy.time import Time
+
+    start, end = events.observing_window(sun_alt_limit_deg)
+    first, last = Time(start, format="mjd", scale="utc"), Time(end, format="mjd", scale="utc")
+    # The same contours as the dark-hours plot:
+    # `decam_chatterbox.plots.style.localization_levels`.
+    return [
+        _section(
+            f":movie_camera: *Airmass at CTIO through night zero* ({events.day_obs}) for "
+            f"{trigger.superevent_id}\n"
+            f"Each frame is the airmass of the whole sky at one moment, from {_clock(first)} to "
+            f"{_clock(last)} (Sun below {sun_alt_limit_deg:g} deg; UTC, Chile local in brackets). "
+            "Red: the localization's 50% and 90% credible regions, and its most probable position."
+            f" Grey is below the horizon or above airmass {mask_above:g}."
+        )
+    ]
 
 
 def build_failure_blocks(
