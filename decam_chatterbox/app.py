@@ -39,7 +39,7 @@ from .plots.darkhours import plot_dark_hours, region_hours_summary
 from .plots.mchirp import plot_chirp_mass_bins
 from .plots.templates import plot_template_coverage
 from .priority import PriorityAssessment, assess_priority
-from .slackbot.blocks import build_failure_blocks, build_trigger_blocks, plain_text_summary
+from .slackbot.blocks import build_failure_blocks, build_trigger_blocks, crew_applies, plain_text_summary
 from .slackbot.client import PostedMessage, SlackPoster
 from .strategy.run import StrategyReport, run_strategy, should_trigger
 
@@ -248,6 +248,14 @@ def process_notice(
     if not trigger.is_retraction and trigger.localization is not None and config.templates.enabled:
         templates = _template_coverage(trigger, config, out_dir, plots, warnings)
 
+    # The poster is needed before the blocks: tagging the shift takes Slack's
+    # user group IDs, which only it can look up. Skipped for an alert that
+    # tags nobody, so a mock alert or a routine detection does not spend a
+    # call to learn that.
+    if post:
+        poster = poster or SlackPoster(config)
+    crew_ids = poster.crew_ids() if post and crew_applies(trigger, config, priority) else None
+
     blocks = build_trigger_blocks(
         trigger,
         events,
@@ -257,6 +265,7 @@ def process_notice(
         priority=priority,
         templates=templates,
         visibility=visibility,
+        crew_ids=crew_ids,
     )
     text = plain_text_summary(trigger, priority)
 
@@ -275,7 +284,6 @@ def process_notice(
     )
 
     if post:
-        poster = poster or SlackPoster(config)
         label = f"{trigger.superevent_id}_{trigger.alert_type.lower()}"
         try:
             report.posted = poster.post(
