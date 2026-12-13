@@ -99,7 +99,9 @@ def strategy_dir(trigger: Trigger, config: Config) -> Path:
 
 def _skymap_path(trigger: Trigger, config: Config) -> Path:
     """The notice's skymap, as `decam_chatterbox.ingest.decode` saved it."""
-    name = f"{trigger.superevent_id}_{trigger.alert_type.lower()}.fits"
+    from ..ingest.decode import skymap_file_name
+
+    name = skymap_file_name(trigger.superevent_id, trigger.alert_type)
     return Path(config.paths.work_dir).expanduser() / "skymaps" / name
 
 

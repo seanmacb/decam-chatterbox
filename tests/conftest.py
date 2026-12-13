@@ -171,4 +171,6 @@ def config(tmp_path):
     cfg.strategy.enabled = False
     # Tens of seconds of rendering; the tests that want it say so.
     cfg.airmass_animation.enabled = False
+    # A catalogue query over the network; tests/test_hosts.py fakes it.
+    cfg.hosts.enabled = False
     return cfg

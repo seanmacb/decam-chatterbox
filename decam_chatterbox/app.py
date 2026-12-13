@@ -82,15 +82,24 @@ class TriggerReport:
     #: process exits or the animation is never posted.
     animation_thread: threading.Thread | None = None
     animation: Path | None = None
+    #: The thread ranking and posting the host-galaxy candidates
+    #: (`decam_chatterbox.hosts`), and the ranking it made.
+    hosts_thread: threading.Thread | None = None
+    hosts: Any = None
+
+    @property
+    def _threads(self) -> list[threading.Thread]:
+        return [t for t in (self.animation_thread, self.hosts_thread) if t is not None]
 
     @property
     def has_background_work(self) -> bool:
-        """True while the airmass animation is still being rendered or
-        posted."""
-        return self.animation_thread is not None and self.animation_thread.is_alive()
+        """True while the airmass animation or the host ranking is still
+        being made or posted."""
+        return any(t.is_alive() for t in self._threads)
 
     def wait_for_background(self, timeout: float | None = None) -> bool:
-        """Block until the airmass animation has been posted.
+        """Block until the airmass animation and the host ranking have been
+        posted.
 
         Parameters
         ----------
@@ -102,10 +111,10 @@ class TriggerReport:
         done : `bool`
             False when it is still running after `timeout`.
         """
-        if self.animation_thread is None:
-            return True
-        self.animation_thread.join(timeout=timeout)
-        return not self.animation_thread.is_alive()
+        deadline = None if timeout is None else time.monotonic() + max(timeout, 0.0)
+        for thread in self._threads:
+            thread.join(timeout=None if deadline is None else max(deadline - time.monotonic(), 0.0))
+        return not self.has_background_work
 
 
 def process_notice(
@@ -116,6 +125,7 @@ def process_notice(
     out_dir: Path | None = None,
     strategy_executor: Executor | None = None,
     run_animation: bool = True,
+    run_hosts: bool = True,
 ) -> TriggerReport:
     """Handle one alert notice end to end.
 
@@ -143,6 +153,11 @@ def process_notice(
         alert's thread, when ``airmass_animation.enabled`` and the alert is
         actually being posted. It runs on a background thread; see
         `TriggerReport.wait_for_background`.
+    run_hosts : `bool`
+        Rank host-galaxy candidates with gwhost and post them in the alert's
+        thread, when ``hosts.enabled`` and the alert is actually being
+        posted. Also on a background thread: the catalogue query takes
+        minutes.
 
     Returns
     -------
@@ -323,6 +338,13 @@ def process_notice(
             and trigger.localization is not None
         ):
             _start_animation(trigger, config, events, poster, report, out_dir)
+        if (
+            run_hosts
+            and config.hosts.enabled
+            and trigger.localization is not None
+            and not trigger.is_retraction
+        ):
+            _start_host_ranking(trigger, config, poster, report, out_dir)
 
     run, report.strategy_reason = should_trigger(trigger, priority, config)
     logger.info(
@@ -483,6 +505,73 @@ def _start_animation(
     report.animation_thread = thread
 
 
+def _start_host_ranking(
+    trigger: Trigger,
+    config: Config,
+    poster: SlackPoster,
+    report: TriggerReport,
+    out_dir: Path,
+) -> None:
+    """Rank host-galaxy candidates off the main thread and post them in-thread.
+
+    The catalogue query takes minutes (seconds once cached, or from a HATS
+    copy), so like the airmass animation it is a reply to the first post, or
+    standalone when there is no post to thread onto.
+    """
+    from .hosts import plot_host_sky, plot_top_hosts, rank_hosts, write_hosts_csv
+    from .ingest.decode import skymap_file_name
+    from .slackbot.blocks import build_hosts_blocks
+
+    settings = config.hosts
+    created = re.sub(r"[^0-9A-Za-z]", "", str(trigger.time_created))
+    label = f"{trigger.superevent_id}_{trigger.alert_type.lower()}_{created}_hosts"
+    skymap = (
+        Path(config.paths.work_dir).expanduser()
+        / "skymaps"
+        / skymap_file_name(trigger.superevent_id, trigger.alert_type)
+    )
+
+    def rank_and_post() -> None:
+        # Everything is caught: a failed ranking must never take the alert
+        # path down, nor vanish silently.
+        try:
+            if not skymap.is_file():
+                raise FileNotFoundError(f"no saved skymap at {skymap}")
+            ranking = rank_hosts(skymap, trigger.superevent_id, settings)
+            if ranking is None:
+                return
+            report.hosts = ranking
+            files = []
+            if ranking.table is not None and len(ranking.table):
+                top = settings.top_plot
+                files = [
+                    plot_top_hosts(ranking, out_dir / f"{label}_top{top}.png", top=top),
+                    plot_host_sky(
+                        ranking, out_dir / f"{label}_sky.png", top=top, label_top=settings.label_top
+                    ),
+                    write_hosts_csv(ranking, out_dir / f"{label}_top{len(ranking.table)}.csv"),
+                ]
+        except Exception as exc:
+            logger.error("Host ranking failed for %s: %s", trigger.superevent_id, exc, exc_info=True)
+            report.warnings.append(f"host ranking failed: {exc}")
+            return
+
+        try:
+            blocks = build_hosts_blocks(trigger, ranking, settings.top_plot)
+            text = f"Host-galaxy candidates for {trigger.superevent_id}"
+            if report.posted is not None and report.posted.ts is not None:
+                poster.reply(report.posted, blocks, text, files=files, label=label)
+            else:
+                poster.post(blocks, text, is_test=not trigger.is_real, files=files, label=label)
+        except Exception as exc:
+            logger.error("Could not post the host ranking for %s: %s", trigger.superevent_id, exc)
+            report.warnings.append(f"host ranking post failed: {exc}")
+
+    thread = threading.Thread(target=rank_and_post, name=f"hosts-{trigger.superevent_id}", daemon=True)
+    thread.start()
+    report.hosts_thread = thread
+
+
 def wait_for_background(reports: list[TriggerReport], timeout: float) -> list[TriggerReport]:
     """Give outstanding airmass animations a bounded time to finish.
 
@@ -618,7 +707,7 @@ def _ignore_system_stop_signals() -> None:
             return
 
 
-def run_service(config: Config, paths=None, run_animation: bool = True) -> int:
+def run_service(config: Config, paths=None, run_animation: bool = True, run_hosts: bool = True) -> int:
     """Consume the configured source and post about every notice.
 
     Runs until interrupted (Ctrl-C, or SIGTERM/SIGHUP, which are installed to
@@ -641,6 +730,8 @@ def run_service(config: Config, paths=None, run_animation: bool = True) -> int:
         Explicit record paths, forcing replay mode.
     run_animation : `bool`
         Render and post the airmass animation under each alert.
+    run_hosts : `bool`
+        Rank and post host-galaxy candidates under each alert.
 
     Returns
     -------
@@ -670,7 +761,9 @@ def run_service(config: Config, paths=None, run_animation: bool = True) -> int:
             origin = metadata.get("origin") or metadata.get("topic") or metadata.get("transport") or ""
             try:
                 process_notice(record, config, poster=poster, strategy_executor=strategy_executor)
-                report = process_notice(record, config, poster=poster, run_animation=run_animation)
+                report = process_notice(
+                    record, config, poster=poster, run_animation=run_animation, run_hosts=run_hosts
+                )
                 pending = [r for r in pending if r.has_background_work]
                 if report.has_background_work:
                     pending.append(report)

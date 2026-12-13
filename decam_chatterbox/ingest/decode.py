@@ -30,9 +30,15 @@ from ..astro.skymap import (
 )
 from ..models import ChirpMassBins, ExternalCoincidence, Trigger
 
-__all__ = ["decode_notice", "load_record_file"]
+__all__ = ["decode_notice", "load_record_file", "skymap_file_name"]
 
 logger = logging.getLogger(__name__)
+
+
+def skymap_file_name(superevent_id: str, alert_type: str) -> str:
+    """The name a notice's skymap is saved under in the skymap directory."""
+    return f"{superevent_id}_{alert_type.lower()}.fits"
+
 
 #: Fields every notice carries, retractions included.
 REQUIRED_FIELDS = ("alert_type", "superevent_id", "time_created")
@@ -226,7 +232,7 @@ def _attach_localization(
 
     try:
         if skymap_dir is not None:
-            name = f"{trigger.superevent_id}_{trigger.alert_type.lower()}.fits"
+            name = skymap_file_name(trigger.superevent_id, trigger.alert_type)
             path = save_notice_skymap(skymap_bytes, Path(skymap_dir).expanduser() / name)
         else:
             with tempfile.NamedTemporaryFile(suffix=".fits", delete=False) as f:

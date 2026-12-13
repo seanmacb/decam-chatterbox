@@ -70,6 +70,16 @@ CAPABILITIES: tuple[Capability, ...] = (
         extra="strategy",
     ),
     Capability(
+        name="hosts",
+        # gwhost lives in LSSTDESC/Cat_NERSC_LSDB, not on PyPI; it needs lsdb
+        # and pyarrow for its catalogue queries.
+        modules=("gwhost", "lsdb", "pyarrow"),
+        install="lsdb pyarrow, and gwhost from a Cat_NERSC_LSDB checkout (pip install -e <path>)",
+        purpose="ranking host-galaxy candidates in the localization by 3D probability and stellar mass",
+        consequence="no host-galaxy ranking; everything else is unaffected",
+        extra="hosts",
+    ),
+    Capability(
         name="slack",
         modules=("slack_sdk",),
         install="slack-sdk",

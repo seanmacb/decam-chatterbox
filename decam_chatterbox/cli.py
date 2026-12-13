@@ -46,6 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument(
         "--no-animation", action="store_true", help="Do not post the animated airmass map of night zero"
     )
+    p_serve.add_argument(
+        "--no-hosts", action="store_true", help="Do not rank and post host-galaxy candidates"
+    )
 
     p_replay = sub.add_parser("replay", help="Handle one or more saved notice files")
     p_replay.add_argument("paths", nargs="+", help="Record files (.json or .avro)")
@@ -59,6 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-animation",
         action="store_true",
         help="Do not render and post the animated airmass map of night zero",
+    )
+    p_replay.add_argument(
+        "--no-hosts", action="store_true", help="Do not rank and post host-galaxy candidates"
     )
 
     p_strategy = sub.add_parser(
@@ -113,7 +119,7 @@ def _cmd_serve(args: argparse.Namespace, config: Config) -> int:
     from .app import run_service
 
     try:
-        handled = run_service(config, run_animation=not args.no_animation)
+        handled = run_service(config, run_animation=not args.no_animation, run_hosts=not args.no_hosts)
     except Exception as exc:
         # run_service has already posted this to the channel; the operator
         # gets one line and a non-zero exit, not a traceback, since the
@@ -145,6 +151,7 @@ def _cmd_replay(args: argparse.Namespace, config: Config) -> int:
                 post=not args.dry_run,
                 out_dir=out_dir,
                 run_animation=not args.no_animation,
+                run_hosts=not args.no_hosts,
             )
         except Exception as exc:
             logger.error("Failed on %s: %s", path, exc, exc_info=args.verbose)
@@ -164,15 +171,25 @@ def _cmd_replay(args: argparse.Namespace, config: Config) -> int:
         if report.has_background_work:
             pending.append(report)
 
-    # The animations render on daemon threads, so exiting now would abandon
-    # them part-way: wait, and say what is being waited for.
+    # The animation and host ranking run on daemon threads, so exiting now
+    # would abandon them part-way: wait, and say what is being waited for.
     for report in pending:
-        print(f"\nWaiting for the airmass animation of {report.trigger.superevent_id} to be posted.")
+        what = [
+            name
+            for name, thread in (
+                ("the airmass animation", report.animation_thread),
+                ("the host-galaxy ranking", report.hosts_thread),
+            )
+            if thread is not None and thread.is_alive()
+        ]
+        print(f"\nWaiting for {' and '.join(what)} of {report.trigger.superevent_id} to be posted.")
         report.wait_for_background()
         if report.animation is not None:
             print(f"  animation: {report.animation}")
+        if report.hosts is not None:
+            print(f"  hosts: {report.hosts.n_galaxies} {report.hosts.catalog} galaxies ranked")
         for warning in report.warnings:
-            if "airmass animation" in warning:
+            if "airmass animation" in warning or "host ranking" in warning:
                 print(f"  warning: {warning}")
 
     return 1 if failures else 0

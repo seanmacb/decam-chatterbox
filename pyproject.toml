@@ -39,6 +39,12 @@ strategy = [
 slack = [
     "slack-sdk",
 ]
+# Host-galaxy ranking. gwhost itself is not on PyPI: install it from a
+# checkout of LSSTDESC/Cat_NERSC_LSDB with `pip install -e <checkout>`.
+hosts = [
+    "lsdb",
+    "pyarrow",
+]
 test = [
     "pytest",
     "pytest-cov",
