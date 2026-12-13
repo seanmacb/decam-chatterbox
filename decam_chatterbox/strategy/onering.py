@@ -108,6 +108,11 @@ class OneRingResult:
     shift_s: float = 0.0
     #: Localization probability OneRing reports the plan covers.
     local_prob: float | None = None
+    #: The skymap's probability integrated over the union of every
+    #: exposure's CCD footprint (both passes, dithers included, chip gaps
+    #: left out), and that union's area: `decam.integrated_coverage`.
+    prob_integrated: float | None = None
+    area_deg2: float | None = None
     #: Probability inside the supplied pointings, as OneRing measures it.
     prob_in_hexes: float | None = None
     #: The outer probability level actually used (capped at prob_in_hexes).
@@ -196,6 +201,8 @@ class OneRingResult:
             "open_shutter_hours": self.hours,
             "duration": self.duration,
             "local_prob": self.local_prob,
+            "prob_integrated": self.prob_integrated,
+            "area_deg2": self.area_deg2,
             "prob_in_hexes": self.prob_in_hexes,
             "prob_outer_used": self.prob_outer,
             "start_utc": window[0].isot if window else None,
@@ -802,6 +809,16 @@ def run_onering_plans(
             for c in configurations
         ]
         results = [f.result() for f in futures]
+    if trigger.localization is not None:
+        from ..astro.decam import integrated_coverage
+
+        for r in results:
+            if r.ok and r.exposures:
+                r.prob_integrated, r.area_deg2 = integrated_coverage(
+                    trigger.localization.prob_map,
+                    [e["RA"] for e in r.exposures],
+                    [e["dec"] for e in r.exposures],
+                )
     summary = out_dir / "strategies.json"
     summary.write_text(json.dumps([r.summary() for r in results], indent=1))
     return results

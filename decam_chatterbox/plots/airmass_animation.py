@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from astropy.time import Time
 
-from ..astro.almanac import CTIO_TZ, NightEvents, format_time
+from ..astro.almanac import CTIO_TZ, NightEvents, format_time, moon_track
 from ..astro.darkhours import fast_altitude_deg
 from ..deps import require
 from ..models import Localization
@@ -288,6 +288,34 @@ def plot_airmass_animation(
         if peak is not None:
             mark_coord(ax, peak[0], peak[1], color="red")
         ax.grid(alpha=0.25)
+    # The Moon, moved each frame: a hollow disc on both panels, named on the
+    # all-sky one (the zoom panel shows it only when it is that close).
+    moon = moon_track(Time(times, format="mjd", scale="utc"), peak)
+    moon_marks = [
+        ax.plot(
+            [],
+            [],
+            transform=ax.get_transform("world"),
+            linestyle="none",
+            marker="o",
+            markersize=11,
+            markerfacecolor="#f2f2f2",
+            markeredgecolor="#333333",
+            markeredgewidth=1.4,
+            zorder=6,
+        )[0]
+        for ax in panels
+    ]
+    moon_label = panels[0].text(
+        0,
+        0,
+        "  Moon",
+        transform=panels[0].get_transform("world"),
+        fontsize=8,
+        color="#333333",
+        va="center",
+        zorder=6,
+    )
     panels[0].set_title("All sky", fontsize=9)
     if zoomed:
         panels[1].set_title("Localization", fontsize=9)
@@ -304,14 +332,25 @@ def plot_airmass_animation(
             return "; most probable position not observable"
         return f"; most probable position at airmass {value:.2f}"
 
+    def moon_text(index: int) -> str:
+        text = f"\nMoon {moon.illumination[index]:.0%} lit, " + (
+            f"{moon.alt_deg[index]:.0f} deg up" if moon.alt_deg[index] > 0 else "below the horizon"
+        )
+        if np.isfinite(moon.separation_deg[index]):
+            text += f", {moon.separation_deg[index]:.0f} deg from the most probable position"
+        return text
+
     def draw(index: int):
         mjd = float(times[index])
+        for mark in moon_marks:
+            mark.set_data([moon.ra_deg[index]], [moon.dec_deg[index]])
+        moon_label.set_position((moon.ra_deg[index], moon.dec_deg[index]))
         for mesh, (clon, clat) in zip(meshes, centres):
             mesh.set_array(airmass_on_grid(clon, clat, mjd, mask_above, lst_deg=lst[index]).ravel())
         when = Time(mjd, format="mjd", scale="utc")
         headline.set_text(
             f"Night of {events.day_obs}: {when.utc.strftime('%H:%M')} UTC "
-            f"[{format_time(when, CTIO_TZ)} Chile]{peak_text(mjd, lst[index])}"
+            f"[{format_time(when, CTIO_TZ)} Chile]{peak_text(mjd, lst[index])}{moon_text(index)}"
         )
         return meshes
 

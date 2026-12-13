@@ -102,3 +102,21 @@ def test_offset_position_round_trips():
     ra, dec = offset_position(30.0, -60.0, -0.138, -0.26)
     x, y = offsets_from_boresight(30.0, -60.0, ra, dec)
     assert (x[0], y[0]) == pytest.approx((-0.138, -0.26), abs=1e-9)
+
+
+def test_integrated_coverage_counts_the_union_once():
+    from decam_chatterbox.astro.decam import best_dither, integrated_coverage, offset_position
+
+    nside = 64
+    uniform = np.full(hp.nside2npix(nside), 1.0 / hp.nside2npix(nside))
+    prob, area = integrated_coverage(uniform, [30.0], [-30.0])
+    assert 2.6 < area < 3.1, "DECam's 60 working CCDs cover about 2.7 deg^2"
+    assert prob == pytest.approx(area / (4 * np.pi * (180 / np.pi) ** 2), rel=1e-6)
+    # The same pointing twice covers nothing more.
+    assert integrated_coverage(uniform, [30.0, 30.0], [-30.0, -30.0]) == (prob, area)
+    # A dither fills chip gaps and shifts the edge: a little more, not double.
+    choice = best_dither(0.3, (0.06, 0.03))
+    ra2, dec2 = offset_position([30.0], [-30.0], choice.x_deg, choice.y_deg)
+    prob2, area2 = integrated_coverage(uniform, [30.0, ra2[0]], [-30.0, dec2[0]])
+    assert area < area2 < 1.3 * area
+    assert integrated_coverage(uniform, [], []) == (0.0, 0.0)

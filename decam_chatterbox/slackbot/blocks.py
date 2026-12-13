@@ -741,16 +741,18 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     ]
     if ok:
         header = (
-            f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'T_tot':>5} {'P(loc)':>6}  window (UTC)"
+            f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'T_tot':>5} {'P(int)':>6} {'deg2':>5}"
+            "  window (UTC)"
         )
         rows = [header]
         for r in ok:
             window = r.window
             span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
-            prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
+            prob = f"{r.prob_integrated:.1%}" if r.prob_integrated is not None else "--"
+            area = f"{r.area_deg2:.0f}" if r.area_deg2 is not None else "--"
             total = f"{r.total_s / 3600.0:5.2f}" if r.total_s else f"{'--':>5}"
             counts = f"{r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {total}"
-            rows.append(f"{r.name:<12} {counts} {prob:>6}  {span}")
+            rows.append(f"{r.name:<12} {counts} {prob:>6} {area:>5}  {span}")
         lines.append("```" + "\n".join(rows) + "```")
         capped = {
             round(r.prob_outer, 3)
@@ -782,7 +784,9 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     blocks = [_section("\n".join(lines))]
     blocks.append(
         _context(
-            "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
+            "P(int) is the skymap's probability integrated over the area the plan images -- the union of "
+            "every exposure's CCDs, both passes and their dither, chip gaps left out -- and deg2 that "
+            "area. Hours are open-shutter "
             "time; T_tot (hours) adds filter changes and slews. One CTIO JSON per plan, plus "
             f"strategies.json, saved to `{out_dir}`. Animated GIFs follow."
         )

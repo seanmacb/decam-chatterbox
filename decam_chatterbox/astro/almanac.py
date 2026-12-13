@@ -21,6 +21,8 @@ __all__ = [
     "NightEvents",
     "night_events",
     "moon_separation_deg",
+    "MoonTrack",
+    "moon_track",
     "format_time",
 ]
 
@@ -224,4 +226,65 @@ def moon_separation_deg(ra_deg: float, dec_deg: float, events: NightEvents) -> f
                 np.radians(events.moon_dec_deg),
             )
         )
+    )
+
+
+@dataclass
+class MoonTrack:
+    """The Moon from CTIO on a time grid. All angles in degrees."""
+
+    times: Time
+    ra_deg: np.ndarray
+    dec_deg: np.ndarray
+    alt_deg: np.ndarray
+    #: Illuminated fraction, 0 (new) to 1 (full).
+    illumination: np.ndarray
+    #: Separation from the reference position; NaN without one.
+    separation_deg: np.ndarray
+
+
+def moon_track(times: Time, reference: tuple[float, float] | None = None) -> MoonTrack:
+    """Where the Moon is, how high and how lit, at each of `times`.
+
+    Parameters
+    ----------
+    times : `~astropy.time.Time`
+        Array of times.
+    reference : `tuple` [`float`, `float`], optional
+        RA, Dec in degrees to measure the separation from, e.g. the
+        localization's most probable position.
+
+    Returns
+    -------
+    track : `MoonTrack`
+        Topocentric positions: from CTIO the Moon sits up to a degree away
+        from where it is seen from Earth's centre.
+    """
+    from astroplan import moon_illumination
+    from astropy.coordinates import AltAz, angular_separation, get_body
+
+    times = Time(np.atleast_1d(times.utc.mjd), format="mjd", scale="utc")
+    location = ctio_observer().location
+    moon = get_body("moon", times, location=location)
+    alt = moon.transform_to(AltAz(obstime=times, location=location)).alt.deg
+    # The GCRS (topocentric) RA/Dec, not ICRS: ICRS is centred on the
+    # solar-system barycentre, from which the Moon lies roughly opposite the
+    # Sun. For the far targets it is compared with, ICRS and GCRS differ by
+    # 20 arcsec of aberration.
+    ra, dec = moon.ra.deg, moon.dec.deg
+    if reference is not None and np.isfinite(reference[0]) and np.isfinite(reference[1]):
+        sep = np.degrees(
+            angular_separation(
+                np.radians(ra), np.radians(dec), np.radians(reference[0]), np.radians(reference[1])
+            )
+        )
+    else:
+        sep = np.full(times.size, np.nan)
+    return MoonTrack(
+        times=times,
+        ra_deg=np.asarray(ra, dtype=float),
+        dec_deg=np.asarray(dec, dtype=float),
+        alt_deg=np.asarray(alt, dtype=float),
+        illumination=np.asarray(moon_illumination(times), dtype=float),
+        separation_deg=np.asarray(sep, dtype=float),
     )

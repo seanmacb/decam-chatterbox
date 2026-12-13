@@ -277,6 +277,58 @@ def footprint_coverage_map(nside: int, ra_deg, dec_deg) -> np.ndarray:
     return counts
 
 
+#: Resolution the covered probability is integrated at: 0.057 deg pixels,
+#: fine enough to resolve the chip gaps a single pass leaves.
+COVERAGE_NSIDE = 1024
+
+
+def integrated_coverage(
+    prob_map: np.ndarray, ra_deg, dec_deg, nside: int = COVERAGE_NSIDE
+) -> tuple[float, float]:
+    """Probability and area under the union of a set of DECam footprints.
+
+    Each sky pixel is counted once however many exposures cover it, and chip
+    gaps are left out, so a dithered second pass adds only what it newly
+    images.
+
+    Parameters
+    ----------
+    prob_map : `numpy.ndarray`
+        Normalized probability per pixel, RING ordering, at any resolution
+        no finer than `nside`.
+    ra_deg, dec_deg : array-like
+        Boresight of every exposure; repeats are harmless.
+    nside : `int`
+        Resolution the footprints are drawn at.
+
+    Returns
+    -------
+    probability : `float`
+        Integrated probability covered.
+    area_deg2 : `float`
+        Sky area covered.
+    """
+    prob_map = np.asarray(prob_map, dtype=float)
+    nside_map = hp.npix2nside(prob_map.size)
+    if nside < nside_map:
+        nside = nside_map
+    positions = {
+        (round(float(r), 6), round(float(d), 6))
+        for r, d in zip(np.atleast_1d(ra_deg), np.atleast_1d(dec_deg))
+    }
+    if not positions:
+        return 0.0, 0.0
+    covered = np.unique(
+        np.concatenate([pixels_in_footprint(nside, ra, dec, nest=True) for ra, dec in positions])
+    )
+    # In NESTED order a pixel's parent at the map's resolution is a bit shift.
+    shift = 2 * (int(np.log2(nside)) - int(np.log2(nside_map)))
+    parents = hp.nest2ring(nside_map, covered >> shift)
+    probability = float(prob_map[parents].sum()) / 4 ** (shift // 2)
+    area = covered.size * hp.nside2pixarea(nside, degrees=True)
+    return probability, float(area)
+
+
 def offset_position(ra_deg, dec_deg, x_deg, y_deg) -> tuple[np.ndarray, np.ndarray]:
     """Sky position of a boresight-frame offset (x, y) from a pointing.
 

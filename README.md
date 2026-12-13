@@ -89,7 +89,9 @@ localization also gets a zoomed panel beside the all-sky one. Anything above
 airmass 3.8, or below the horizon, is masked to NaN and drawn grey rather than
 coloured, so a field on the horizon cannot be mistaken for one that is merely
 a little worse. Each frame's title gives the time and the airmass of the most
-probable position. It uses the same altitude calculation as the dark-hours
+probable position, and the Moon is drawn where it is at that moment, with its
+illumination, altitude and separation from the most probable position in the
+title. It uses the same altitude calculation as the dark-hours
 map and the visibility windows, so all three agree. Rendering a night takes
 tens of seconds, which the first post cannot afford, so it runs on a
 background thread and never delays an alert; it is a GIF because Slack plays
@@ -98,6 +100,15 @@ under the main-channel message -- not again under a high-priority
 cross-post. Switch it off with `airmass_animation.enabled: false`, or for one
 run with `--no-animation`. `replay --dry-run` posts nothing and so renders
 nothing.
+
+**Then the host-galaxy candidates** (minutes the first time; see
+[Host-galaxy ranking](#host-galaxy-ranking)): for an alert whose skymap has
+distances, the galaxies of a catalogue (REGALADE by default) in the 90%
+region, ranked with [gwhost](https://github.com/LSSTDESC/Cat_NERSC_LSDB) by 3D
+localization x stellar mass. The reply lists the top 500 (rank, name, RA, Dec,
+distance, log stellar mass, share of the ranking) and attaches a bar chart of
+the top 50, gwhost's sky plot of the top 50 over the 50% and 90% contours, and
+the top 500 as CSV with every column gwhost gives.
 
 **And if decam-chatterbox itself fails, it says so in the channel.** An alert
 nobody hears about is indistinguishable from no alert at all, so a decode
@@ -120,6 +131,7 @@ Extras and what they buy:
 | `scimma` | the SCIMMA ingest source (`hop-client`) and reading `.avro` records (`fastavro`) |
 | `strategy` | `gwemopt` (DECam pointings for the observing strategy)      |
 | `slack`  | actually posting (`slack-sdk`); without it, output is local         |
+| `hosts`  | the host-galaxy ranking (`lsdb`, `pyarrow`); gwhost itself comes from a checkout, see below |
 | `test`   | `pytest`, `ruff`, `black`, `isort`                                  |
 
 Without `gw`, decam-chatterbox cannot process any notice at all -- unlike
@@ -280,14 +292,20 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
   (`<superevent>_<bands>_<n>pass.json`, the keys the DESGW observing notebooks
   send), with `strategies.json` summarizing all of them.
 - The thread gets a table of the plans (fields, exposures, open-shutter
-  hours, the localization probability OneRing says each covers, and the time
-  window) and an animated GIF per plan: DECam's CCD layout appearing exposure
+  hours, T_tot, the probability and area each covers, and the time window)
+  and an animated GIF per plan: DECam's CCD layout appearing exposure
   by exposure over the localization, one panel per band, coloured by pass.
 - OneRing needs Main-Injector's own environment, so it runs as a separate
   process: set `onering.main_injector_dir` to a Main-Injector checkout and
   `onering.python` to that environment's interpreter. Its post to the DESGW
   website API is suppressed (a bot re-planning one event fourteen times must
   not do that).
+- The probability column, `P(int)`, is the skymap's probability integrated
+  over the area the plan images: the union of every exposure's CCDs, both
+  passes with their dither, each patch of sky counted once and the chip gaps
+  left out (at nside 1024, 0.06 deg pixels, fine enough to resolve them).
+  `deg2` is that area. It replaces the probability OneRing reports, which is
+  its own sum over the hexes and does not see the dither.
 - OneRing orders the *pointings*; `onering.order` sets the order of the
   exposures in each band:
   - `band` (default) goes band by band, in the priority order of the band
@@ -332,7 +350,9 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
 each plan, the airmass of its pointings from CTIO over the next
 `strategy.airmass_days` days (default 3): the probability-weighted median and
 10-90% spread, nights shaded (Sun below -12 and -18 deg), the airmass limit,
-and OneRing's own planned window. It also marks the best time each night to
+and OneRing's own planned window. The Moon is on a second (right) axis: its
+separation from the most probable position, solid while it is up and dotted
+while it is down, and its illumination above each night. It also marks the best time each night to
 take the whole plan, with its times in UTC and Chile local time. That is the
 window of the plan's total observing time with the lowest mean median airmass,
 with the Sun below `strategy.window_sun_alt_deg` (-18 deg, astronomical
@@ -368,6 +388,46 @@ night, and a replayed notice is planned for the night it came out. Run
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra
 (`pip install -e ".[strategy]"`) for gwemopt.
+
+## Host-galaxy ranking
+
+gwhost lives in [LSSTDESC/Cat_NERSC_LSDB](https://github.com/LSSTDESC/Cat_NERSC_LSDB)
+and is not on PyPI. Install it into decam-chatterbox's environment from a
+checkout:
+
+```bash
+.venv/bin/pip install -e ".[hosts]"
+.venv/bin/pip install --no-deps -e /path/to/Cat_NERSC_LSDB
+```
+
+`decam-chatterbox doctor` reports whether it imports. Without it the ranking
+is skipped and nothing else changes.
+
+For each alert (not retractions), on a background thread after the first
+post, gwhost:
+
+1. Reads the notice's skymap. A map without distance layers (a burst) is
+   skipped, as is one whose 90% region is larger than `hosts.max_area_deg2`
+   (2000 deg^2): the catalogue query grows with the area.
+2. Queries the catalogue inside the region and the skymap's distance range
+   through LSDB. By default that is a VizieR cone search, a few minutes for a
+   region of tens of deg^2. Results are cached under `$GWHOST_CACHE`
+   (`~/.cache/gwhost`), so a later update of the same event is quick. Set
+   `hosts.catalog_path` (and `hosts.margin_cache`) to a HATS copy of the
+   catalogue to skip VizieR, or `hosts.vizier_server` (or
+   `$GWHOST_VIZIER_SERVER`) for another mirror.
+3. Ranks each galaxy by the 3D posterior at it, marginalized over its own
+   distance error, times `hosts.weights` (linear stellar mass by default).
+   Galaxies without a mass are ranked at the median mass, and the reply says
+   how many.
+
+`P_host` is a share of the ranking: it assumes the host is in the catalogue,
+so it orders the candidates rather than giving the chance that any one is the
+host. The reply also says how much of the ranking the top 50 and top 500
+hold.
+
+Switch it off with `hosts.enabled: false`, or for one run with `--no-hosts`.
+`serve` and `replay` wait for it, as for the animation, before exiting.
 
 ## Heartbeat and shutdown notice
 
