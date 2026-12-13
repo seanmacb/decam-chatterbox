@@ -57,7 +57,8 @@ def plot_airmass(
     sun_alt_limit_deg : `float`
         Night is shaded where the Sun is below this (darker below -18).
     plan_window : `tuple` [`~astropy.time.Time`], optional
-        When the plan's visits start and end, shaded.
+        When the plan as scheduled starts and ends (its first exposure to its
+        last), shaded and labelled.
     max_airmass : `float`
         Bottom of the (inverted) airmass axis.
     windows : `list` [`dict`], optional
@@ -109,7 +110,8 @@ def plot_airmass(
         ax.text(
             plan_window[1].utc.datetime,
             0.03,
-            " OneRing plan",
+            f" plan as scheduled\n {plan_window[0].utc.strftime('%H:%M')}-"
+            f"{plan_window[1].utc.strftime('%H:%M')} UTC",
             transform=ax.get_xaxis_transform(),
             fontsize=7,
             color=INK,
@@ -199,6 +201,11 @@ def plot_airmass(
             f"Sun below {window_sun_alt_deg:g} deg throughout)."
             if windows is not None
             else "Dots: lowest median airmass each night."
+        )
+        + (
+            "\nOrange: the plan as scheduled, from its first exposure to its last."
+            if plan_window is not None
+            else ""
         ),
         transform=ax.transAxes,
         fontsize=7,

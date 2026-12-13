@@ -742,6 +742,13 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
             for r in ok
             if r.prob_outer is not None and r.prob_outer < config.prob_outer - 1e-6
         }
+        moved = [r for r in ok if abs(r.shift_s) >= 60]
+        if moved:
+            lines.append(
+                "Each plan's window is moved to its best time that night (lowest mean airmass in full "
+                "darkness; see the airmass reply). OneRing itself starts as soon as the pointings reach "
+                "airmass 1.8."
+            )
         cut = [r for r in ok if r.n_dropped]
         if cut:
             lines.append(
@@ -793,8 +800,9 @@ def build_airmass_blocks(
     """
     scheduled = any(row["total_s"] for row in rows)
     what = (
-        "best time each night to observe each whole plan (the window of length T_tot with the lowest "
-        "mean median airmass of its pointings"
+        "best time each night to observe each whole plan (the window as long as its schedule -- T_tot "
+        "plus readouts and waits before second passes -- with the lowest mean median airmass of its "
+        "pointings"
         if scheduled
         else "best time each night (lowest median airmass of the pointings"
     )
@@ -812,7 +820,7 @@ def build_airmass_blocks(
         table.append(f"{row['name']:<12} {total}" + ("  |  ".join(cells) or "not observable"))
     lines.append("```" + "\n".join(table) + "```")
     blocks = [_section("\n".join(lines))]
-    note = "Times in UTC. One plot per plan follows; the shaded orange span is the plan as scheduled tonight."
+    note = "Times in UTC. One plot per plan follows; the shaded orange span is the plan as scheduled."
     if scheduled:
         note += (
             " T_tot = exposure time + filter changes + slews, from each plan's observing script "

@@ -20,6 +20,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from astropy.time import Time
+
 from ..config import Config
 from ..models import Trigger
 from ..priority import PriorityAssessment
@@ -47,6 +49,11 @@ class StrategyReport:
     posted: list[PostedMessage] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     elapsed_s: float = 0.0
+    #: The time plans are made from; see `run_strategy`.
+    start: Time | None = None
+    #: Per plan name: its pointings, airmass track and best windows
+    #: (`_plan_timing`), shared by the shift and the airmass plots.
+    timing: dict = field(default_factory=dict)
 
 
 def should_trigger(trigger: Trigger, priority: PriorityAssessment | None, config: Config) -> tuple[bool, str]:
@@ -118,6 +125,7 @@ def run_strategy(
     poster: SlackPoster | None = None,
     thread: PostedMessage | None = None,
     skymap_path: Path | None = None,
+    start: Time | None = None,
 ) -> StrategyReport:
     """Choose pointings for `trigger` and post them in the alert's thread.
 
@@ -136,6 +144,11 @@ def run_strategy(
     skymap_path : `pathlib.Path`, optional
         The skymap FITS file. Defaults to the copy saved when the notice was
         decoded.
+    start : `~astropy.time.Time`, optional
+        When to plan from: OneRing plans the night that follows it, and the
+        airmass plots begin there. Defaults to the notice's
+        `Trigger.reference_time`, the time the alert post's own night is
+        worked out from, so the two agree.
 
     Returns
     -------
@@ -147,7 +160,7 @@ def run_strategy(
     started = time.monotonic()
     out_dir = strategy_dir(trigger, config)
     out_dir.mkdir(parents=True, exist_ok=True)
-    report = StrategyReport(trigger=trigger, out_dir=out_dir)
+    report = StrategyReport(trigger=trigger, out_dir=out_dir, start=start or trigger.reference_time)
     cfg = config.strategy
     label = f"{trigger.superevent_id}_{trigger.alert_type.lower()}_strategy"
 
@@ -227,7 +240,7 @@ def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
         return
     hexfile = report.out_dir / "pointings_hexfile.txt"
     try:
-        report.plans = run_onering_plans(trigger, hexfile, cfg, report.out_dir)
+        report.plans = run_onering_plans(trigger, hexfile, cfg, report.out_dir, start=report.start)
     except Exception as exc:
         logger.error("OneRing failed for %s: %s", trigger.superevent_id, exc, exc_info=True)
         report.warnings.append(f"OneRing failed: {exc}")
@@ -237,6 +250,9 @@ def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
             report.warnings.append(f"OneRing {result.name}: {result.error}")
         elif result.json_path is not None:
             report.files.append(result.json_path)
+
+    if config.strategy.shift_to_best_window:
+        _shift_to_best_windows(config, report)
 
     gifs = []
     if cfg.gifs and trigger.localization is not None:
@@ -275,51 +291,109 @@ def _order_with_onering(trigger, config, poster, thread, report, label) -> None:
     )
 
 
-def _plan_start(trigger: Trigger):
-    """Now, or the event time if that is later (a notice from the future)."""
-    from astropy.time import Time
-
-    start = Time.now()
-    if trigger.event_time is not None and trigger.event_time > start:
-        start = trigger.event_time
-    return start
-
-
-def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
-    """Stage 4: airmass of each plan's pointings over the next nights."""
-    from ..astro.airmass import airmass_track, best_times, best_windows
-    from ..plots.airmass import plot_airmass
-    from ..slackbot.blocks import build_airmass_blocks
-
+def _pointing_weights(report) -> dict:
+    """Each gwemopt pointing's added probability, keyed by rounded position."""
     plan = report.plan
-    days = float(config.strategy.airmass_days)
-    start = _plan_start(trigger)
-    weight_of = {
+    return {
         (round(ra % 360.0, 4), round(dec, 4)): p
         for ra, dec, p in zip(plan.ra_deg, plan.dec_deg, plan.added_prob)
     }
 
-    # (name, pointings, OneRing's window, T_tot) for each plan; all of
-    # gwemopt's pointings when OneRing produced none, so the timing is never
-    # missing altogether (without a plan there is no T_tot to schedule).
-    targets = []
-    for result in report.plans:
-        if result.ok:
-            fields = sorted({(round(v["hex_ra"] % 360.0, 4), round(v["hex_dec"], 4)) for v in result.visits})
-            targets.append((result.name, fields, result.window, result.total_s))
-    if not targets:
-        targets.append(("all pointings", sorted(weight_of), None, None))
 
+def _plan_timing(config, report, result) -> dict:
+    """A plan's pointings, their airmass track, and its best window each night.
+
+    The window is as long as the plan's schedule (`OneRingResult.span_s`:
+    T_tot plus readouts and any waits before second passes), so a plan moved
+    to it fills it exactly; without a schedule, T_tot.
+    """
+    from ..astro.airmass import airmass_track, best_windows
+
+    if result.name in report.timing:
+        return report.timing[result.name]
+    weight_of = _pointing_weights(report)
+    fields = sorted({(round(v["hex_ra"] % 360.0, 4), round(v["hex_dec"], 4)) for v in result.visits})
+    track = airmass_track(
+        [f[0] for f in fields],
+        [f[1] for f in fields],
+        report.start,
+        days=float(config.strategy.airmass_days),
+        weights=[weight_of.get(f, 0.0) for f in fields],
+    )
+    duration = result.span_s or result.total_s
+    windows = best_windows(track, duration, config.strategy.window_sun_alt_deg) if duration else None
+    report.timing[result.name] = {"fields": fields, "track": track, "windows": windows}
+    return report.timing[result.name]
+
+
+def _shift_to_best_windows(config, report) -> None:
+    """Move each plan to start at its best window on the night it is for.
+
+    Plans whose night has no window it fits in keep OneRing's timing.
+    """
+    shifted = False
+    for result in report.plans:
+        window = result.window
+        if not result.ok or window is None:
+            continue
+        try:
+            windows = _plan_timing(config, report, result)["windows"] or []
+        except Exception as exc:
+            logger.error("Timing %s failed: %s", result.name, exc, exc_info=True)
+            report.warnings.append(f"could not time {result.name}: {exc}")
+            continue
+        # The window on the plan's own night: the one starting nearest it.
+        same_night = [w for w in windows if abs((w["start"] - window[0]).jd) < 0.5]
+        if not same_night:
+            continue
+        best = min(same_night, key=lambda w: abs((w["start"] - window[0]).jd))
+        if not best["fits"]:
+            continue
+        moved = result.shift_schedule(best["start"])
+        shifted = shifted or bool(moved)
+        logger.info("%s moved %+.0f min to its best window", result.name, moved / 60.0)
+    if shifted:
+        import json
+
+        summary = report.out_dir / "strategies.json"
+        summary.write_text(json.dumps([r.summary() for r in report.plans], indent=1))
+
+
+def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
+    """Stage 4: airmass of each plan's pointings over the next nights."""
+    from ..astro.airmass import airmass_track, best_times
+    from ..plots.airmass import plot_airmass
+    from ..slackbot.blocks import build_airmass_blocks
+
+    days = float(config.strategy.airmass_days)
     sun_limit = config.dark_hours.sun_alt_limit_deg
     window_sun = config.strategy.window_sun_alt_deg
+
+    # One per plan; all of gwemopt's pointings when OneRing produced none,
+    # so the timing is never missing altogether (without a plan there is no
+    # T_tot to schedule).
+    targets = [r for r in report.plans if r.ok] or [None]
+
     plots, rows = [], []
-    for name, fields, window, total_s in targets:
-        ra = [f[0] for f in fields]
-        dec = [f[1] for f in fields]
-        weights = [weight_of.get(f, 0.0) for f in fields]
+    for result in targets:
+        name = result.name if result is not None else "all pointings"
+        window = result.window if result is not None else None
+        total_s = result.total_s if result is not None else None
         try:
-            track = airmass_track(ra, dec, start, days=days, weights=weights)
-            windows = best_windows(track, total_s, window_sun) if total_s else None
+            if result is not None:
+                timing = _plan_timing(config, report, result)
+                fields, track, windows = timing["fields"], timing["track"], timing["windows"]
+            else:
+                weight_of = _pointing_weights(report)
+                fields = sorted(weight_of)
+                track = airmass_track(
+                    [f[0] for f in fields],
+                    [f[1] for f in fields],
+                    report.start,
+                    days=days,
+                    weights=[weight_of[f] for f in fields],
+                )
+                windows = None
             if windows is not None:
                 nights = [(w["start"], w["end"], w["mean"]) for w in windows]
             else:

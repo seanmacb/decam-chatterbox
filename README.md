@@ -291,11 +291,14 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
 - OneRing orders the *pointings*; `onering.order` sets the order of the
   exposures in each band:
   - `band` (default) goes band by band, in the priority order of the band
-    set (`griz`: g first). Pass 1 is taken at every pointing in OneRing's
-    order in the first band, then in each further band, snaking back and
-    forth over the pointings to keep slews short. Then pass 2 is taken the
-    same way. So a complete pass in one band comes first, then colours,
-    then second passes.
+    set (`griz`: g first). Pass 1 is taken at every pointing in the first
+    band, then in each further band. It follows the route through the
+    pointings with the least slew, going back and forth along it, and starts
+    from the end nearer OneRing's first pick. Then pass 2 follows the same
+    route at the dithered positions. So a complete pass in one band comes
+    first, then colours, then second passes. The route is exact up to ten
+    pointings and a close approximation (nearest neighbour, then 2-opt)
+    above that.
 
     The plan is re-timed from OneRing's first visit, allowing readout,
     filter changes and slews. Each second pass waits until at least three
@@ -334,6 +337,19 @@ The plans table gives T_tot beside the open-shutter hours. The best windows
 are listed in the message as a table. Without OneRing there is no T_tot, so
 one plot covers all of gwemopt's pointings and marks the lowest median airmass
 each night instead.
+
+The window is as long as the plan's schedule: T_tot plus the readouts and any
+waits before second passes. OneRing is greedy and starts a plan as soon as its
+pointings reach airmass 1.8. With `strategy.shift_to_best_window` (on by
+default), each plan is moved to start at its best window on its night instead,
+keeping the order and spacing of its exposures. The plans table, the GIFs and
+the orange span on the airmass plots (labelled "plan as scheduled") all show
+the moved times.
+
+Every plan, and the alert post's own night (its airmass GIF and dark hours),
+is worked out from when the notice was issued. So they always show the same
+night, and a replayed notice is planned for the night it came out. Run
+`strategy --now` to plan an old notice from the current time instead.
 
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra

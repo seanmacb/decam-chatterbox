@@ -174,9 +174,8 @@ def process_notice(
         with ThreadPoolExecutor(max_workers=1) as pool:
             enrich_future = pool.submit(enrich_chirp_mass, trigger, config.enrich)
 
-            when = trigger.event_time if trigger.event_time is not None else Time.now()
             try:
-                events = night_events(when=when)
+                events = night_events(when=trigger.reference_time)
                 dark_hours = dark_hours_map(
                     events,
                     nside=config.dark_hours.nside,

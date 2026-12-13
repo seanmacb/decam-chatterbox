@@ -69,6 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_strategy.add_argument("--dry-run", action="store_true", help="Compute and save, but do not post")
     p_strategy.add_argument("--channel", help="Channel of the alert post to reply to (with --thread-ts)")
     p_strategy.add_argument("--thread-ts", help="Reply in this message's thread (the alert's own post)")
+    p_strategy.add_argument(
+        "--now",
+        action="store_true",
+        help="Plan from the current time rather than from when the notice was issued",
+    )
 
     sub.add_parser("test-post", help="Post a test message to confirm Slack access")
     p_ping = sub.add_parser(
@@ -174,6 +179,8 @@ def _cmd_replay(args: argparse.Namespace, config: Config) -> int:
 
 
 def _cmd_strategy(args: argparse.Namespace, config: Config) -> int:
+    from astropy.time import Time
+
     from .ingest.decode import decode_notice, load_record_file
     from .slackbot.client import PostedMessage, SlackPoster
     from .strategy.run import run_strategy
@@ -188,7 +195,9 @@ def _cmd_strategy(args: argparse.Namespace, config: Config) -> int:
     thread = None
     if args.thread_ts:
         thread = PostedMessage(channel=args.channel or config.slack.channel, ts=args.thread_ts)
-    report = run_strategy(trigger, config, poster=poster, thread=thread)
+    report = run_strategy(
+        trigger, config, poster=poster, thread=thread, start=Time.now() if args.now else None
+    )
 
     print(f"Strategy for {trigger.superevent_id} ({trigger.alert_type}) in {report.elapsed_s:.1f} s")
     if report.plan is not None:
