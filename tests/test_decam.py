@@ -67,3 +67,38 @@ def test_filling_the_chip_gaps_closes_them_and_only_them():
     assert np.isin(ccds, outline).all()
     # The gaps are ~13% of the outline; the 30 arcsec margin adds a little.
     assert 1.10 < outline.size / ccds.size < 1.20
+
+
+def test_chip_gaps_are_about_an_eighth_of_the_ccd_area():
+    from decam_chatterbox.astro.decam import _focal_plane_raster
+
+    on_ccd, in_gap, _ = _focal_plane_raster()
+    assert 0.10 < in_gap.sum() / on_ccd.sum() < 0.15
+
+
+def test_gap_recovery_by_direction():
+    from decam_chatterbox.astro.decam import gap_recovery
+
+    assert gap_recovery(0.0, 0.0) == 0.0
+    # Moving along RA slides along the long row gaps; along Dec crosses them.
+    assert gap_recovery(0.29, 0.0) < 0.35
+    assert gap_recovery(0.0, 0.29) > 0.7
+
+
+def test_best_dither_beats_every_axis_direction_and_keeps_its_size():
+    from decam_chatterbox.astro.decam import best_dither, gap_recovery
+
+    size = float(np.hypot(0.06389, 0.287436))
+    choice = best_dither(size, (0.06389, 0.287436))
+    assert np.hypot(choice.x_deg, choice.y_deg) == pytest.approx(size)
+    for x, y in ((size, 0), (-size, 0), (0, size), (0, -size)):
+        assert choice.recovered >= gap_recovery(x, y)
+    assert choice.recovered >= choice.reference_recovered > 0.8
+
+
+def test_offset_position_round_trips():
+    from decam_chatterbox.astro.decam import offset_position, offsets_from_boresight
+
+    ra, dec = offset_position(30.0, -60.0, -0.138, -0.26)
+    x, y = offsets_from_boresight(30.0, -60.0, ra, dec)
+    assert (x[0], y[0]) == pytest.approx((-0.138, -0.26), abs=1e-9)

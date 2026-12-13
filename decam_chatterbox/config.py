@@ -384,6 +384,16 @@ class OneRingConfig:
     exptime_s: float = 90.0
     #: Second-pass offset (RA, Dec), degrees -- OneRing's own value.
     dither_deg: list[float] = field(default_factory=lambda: [0.06389, 0.287436])
+    #: How the second pass is offset:
+    #:
+    #: ``optimize``
+    #:     Keep the size of `dither_deg` but scan every direction (1 deg
+    #:     apart, along x, along y and all between, in the focal plane) and
+    #:     take the one whose CCDs image the most of the first pass's chip
+    #:     gaps (`decam_chatterbox.astro.decam.best_dither`).
+    #: ``fixed``
+    #:     `dither_deg` as given, in RA and Dec.
+    dither_mode: str = "optimize"
     #: OneRing's inner and outer probability levels. The outer one is capped
     #: at what the gwemopt pointings actually cover.
     prob_inner: float = 0.5

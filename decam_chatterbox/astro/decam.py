@@ -20,6 +20,9 @@ the unit sphere, and doing it in ``numpy`` keeps a few thousand footprints
 (the template-coverage plot draws that many) fast.
 """
 
+from dataclasses import dataclass
+from functools import lru_cache
+
 import healpy as hp
 import numpy as np
 
@@ -30,6 +33,10 @@ __all__ = [
     "GAP_FILL_DEG",
     "ccd_polygons",
     "offsets_from_boresight",
+    "offset_position",
+    "DitherChoice",
+    "gap_recovery",
+    "best_dither",
     "pixels_in_footprint",
     "footprint_coverage_map",
 ]
@@ -268,3 +275,172 @@ def footprint_coverage_map(nside: int, ra_deg, dec_deg) -> np.ndarray:
     for ra, dec in zip(np.atleast_1d(ra_deg), np.atleast_1d(dec_deg)):
         np.add.at(counts, pixels_in_footprint(nside, float(ra), float(dec)), 1)
     return counts
+
+
+def offset_position(ra_deg, dec_deg, x_deg, y_deg) -> tuple[np.ndarray, np.ndarray]:
+    """Sky position of a boresight-frame offset (x, y) from a pointing.
+
+    ``x`` runs toward increasing RA along the great circle through the
+    boresight and ``y`` toward the North pole, as everywhere in this module,
+    so a dither given as (x, y) moves the footprint by the same amount on
+    the sky at any declination.
+
+    Returns
+    -------
+    ra, dec : `numpy.ndarray`
+        Degrees, RA in [0, 360).
+    """
+    rot = _rotation_matrices(ra_deg, dec_deg)
+    vec = _offsets_to_vectors(np.asarray(x_deg, dtype=float), np.asarray(y_deg, dtype=float))
+    sky = np.einsum("nij,j->ni", rot, vec)
+    ra = np.degrees(np.arctan2(sky[:, 1], sky[:, 0])) % 360.0
+    dec = np.degrees(np.arcsin(np.clip(sky[:, 2], -1.0, 1.0)))
+    return ra, dec
+
+
+#: Resolution of the focal-plane raster that dithers are scored on, degrees
+#: (3 arcsec: the narrowest chip gap is ~14 cells wide).
+GAP_RASTER_DEG = 3.0 / 3600.0
+
+#: How far either side of an off-chip point to look for CCDs when deciding
+#: whether it is in a chip gap (wider than the widest gap, 55 arcsec).
+_GAP_REACH_DEG = 60.0 / 3600.0
+
+
+@lru_cache(maxsize=1)
+def _focal_plane_raster():
+    """The CCDs and the chip gaps between them, rasterized.
+
+    Returns
+    -------
+    on_ccd, in_gap : `numpy.ndarray`
+        Boolean images on a square grid of `GAP_RASTER_DEG` cells centred on
+        the boresight, wide enough for every CCD plus any dither. A gap cell
+        is off every CCD but has a CCD within `_GAP_REACH_DEG` on both sides
+        -- left and right, above and below, or along either diagonal -- so
+        the outer edge of the footprint and the dead CCDs' notches are not
+        gaps.
+    half : `float`
+        Half-width of the grid, degrees.
+    """
+    half = FOOTPRINT_RADIUS_DEG + 0.05
+    n = int(np.ceil(2 * half / GAP_RASTER_DEG))
+    centres = -half + (np.arange(n) + 0.5) * GAP_RASTER_DEG
+    on_ccd = np.zeros((n, n), dtype=bool)  # [y, x]
+    for x0, x1, y0, y1 in zip(_X_MIN, _X_MAX, _Y_MIN, _Y_MAX):
+        xs = (centres >= x0) & (centres <= x1)
+        ys = (centres >= y0) & (centres <= y1)
+        on_ccd[np.ix_(ys, xs)] = True
+
+    k = int(round(_GAP_REACH_DEG / GAP_RASTER_DEG))
+
+    def shifted(img, dy, dx):
+        """img moved by (dy, dx) cells; uncovered cells are False."""
+        out = np.zeros_like(img)
+        ys = slice(max(dy, 0), n + min(dy, 0))
+        yd = slice(max(-dy, 0), n + min(-dy, 0))
+        xs = slice(max(dx, 0), n + min(dx, 0))
+        xd = slice(max(-dx, 0), n + min(-dx, 0))
+        out[ys, xs] = img[yd, xd]
+        return out
+
+    def reach(dy, dx):
+        """A CCD within k cells in direction (dy, dx), for every cell."""
+        any_ = np.zeros_like(on_ccd)
+        for step in range(1, k + 1):
+            any_ |= shifted(on_ccd, -dy * step, -dx * step)
+        return any_
+
+    between = (reach(0, 1) & reach(0, -1)) | (reach(1, 0) & reach(-1, 0))
+    between |= (reach(1, 1) & reach(-1, -1)) | (reach(1, -1) & reach(-1, 1))
+    in_gap = ~on_ccd & between
+    return on_ccd, in_gap, half
+
+
+@lru_cache(maxsize=1)
+def _gap_cells():
+    """The CCD raster and the row and column indices of its gap cells."""
+    on_ccd, in_gap, _ = _focal_plane_raster()
+    gap_y, gap_x = np.nonzero(in_gap)
+    return on_ccd, gap_y, gap_x
+
+
+def gap_recovery(x_deg: float, y_deg: float) -> float:
+    """Fraction of one pointing's chip-gap area a dithered pass puts on a CCD.
+
+    Parameters
+    ----------
+    x_deg, y_deg : `float`
+        The second pass's offset from the first, in the boresight frame.
+
+    Returns
+    -------
+    fraction : `float`
+        Of the first pass's chip-gap area, the share the second pass images.
+    """
+    on_ccd, gap_y, gap_x = _gap_cells()
+    n = on_ccd.shape[0]
+    # A point at (x, y) from the first boresight sits at (x - dx, y - dy)
+    # from the second: look the gap cells up on the CCDs at that offset.
+    iy = gap_y - int(round(y_deg / GAP_RASTER_DEG))
+    ix = gap_x - int(round(x_deg / GAP_RASTER_DEG))
+    inside = (iy >= 0) & (iy < n) & (ix >= 0) & (ix < n)
+    return float(on_ccd[iy[inside], ix[inside]].sum() / gap_y.size)
+
+
+@dataclass(frozen=True)
+class DitherChoice:
+    """The second-pass offset chosen by `best_dither`."""
+
+    #: Offset in the boresight frame, degrees (x to higher RA, y North).
+    x_deg: float
+    y_deg: float
+    #: Share of the first pass's chip-gap area the second pass images.
+    recovered: float
+    #: The same share for the reference offset `best_dither` was given.
+    reference_recovered: float
+    #: Direction of the offset, degrees anticlockwise from +x (increasing RA).
+    angle_deg: float
+
+
+@lru_cache(maxsize=32)
+def best_dither(
+    size_deg: float, reference: tuple[float, float] | None = None, step_deg: float = 1.0
+) -> DitherChoice:
+    """The direction for a dither of `size_deg` that best fills the chip gaps.
+
+    Every direction is tried, `step_deg` apart, at the same size: the
+    offsets along x and y, and all those between. The one whose CCDs cover
+    the most of the first pass's chip gaps (`gap_recovery`) wins; ties go to
+    the direction nearest `reference`.
+
+    Parameters
+    ----------
+    size_deg : `float`
+        Length of the dither, degrees.
+    reference : `tuple` [`float`, `float`], optional
+        An offset (x, y) to compare with and to break ties toward, such as
+        the default dither.
+    step_deg : `float`
+        Spacing of the directions tried.
+
+    Returns
+    -------
+    choice : `DitherChoice`
+    """
+    angles = np.arange(0.0, 360.0, step_deg)
+    scores = np.array(
+        [gap_recovery(size_deg * np.cos(np.radians(a)), size_deg * np.sin(np.radians(a))) for a in angles]
+    )
+    ref_angle = 0.0 if reference is None else float(np.degrees(np.arctan2(reference[1], reference[0])))
+    distance = np.abs((angles - ref_angle + 180.0) % 360.0 - 180.0)
+    best = np.flatnonzero(scores >= scores.max() - 1e-9)
+    i = int(best[np.argmin(distance[best])])
+    ref_score = gap_recovery(*reference) if reference is not None else float("nan")
+    return DitherChoice(
+        x_deg=float(size_deg * np.cos(np.radians(angles[i]))),
+        y_deg=float(size_deg * np.sin(np.radians(angles[i]))),
+        recovered=float(scores[i]),
+        reference_recovered=float(ref_score),
+        angle_deg=float(angles[i]),
+    )
