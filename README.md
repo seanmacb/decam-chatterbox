@@ -338,6 +338,19 @@ are listed in the message as a table. Without OneRing there is no T_tot, so
 one plot covers all of gwemopt's pointings and marks the lowest median airmass
 each night instead.
 
+The window is as long as the plan's schedule: T_tot plus the readouts and any
+waits before second passes. OneRing is greedy and starts a plan as soon as its
+pointings reach airmass 1.8. With `strategy.shift_to_best_window` (on by
+default), each plan is moved to start at its best window on its night instead,
+keeping the order and spacing of its exposures. The plans table, the GIFs and
+the orange span on the airmass plots (labelled "plan as scheduled") all show
+the moved times.
+
+Every plan, and the alert post's own night (its airmass GIF and dark hours),
+is worked out from when the notice was issued. So they always show the same
+night, and a replayed notice is planned for the night it came out. Run
+`strategy --now` to plan an old notice from the current time instead.
+
 Under `serve`, the strategy runs on a background thread (`strategy.background`)
 so the next alert is never held up behind it. Install the `strategy` extra
 (`pip install -e ".[strategy]"`) for gwemopt.
