@@ -359,8 +359,19 @@ class OneRingConfig:
     python: str = "python3"
     #: ``$DATA_DIR`` for OneRing. Empty means ``{main_injector_dir}/data``.
     data_dir: str = ""
-    #: Band sets to plan for; each is taken at every pointing in turn.
+    #: Band sets to plan for. The first band of a set is its priority band.
     bands: list[str] = field(default_factory=lambda: ["griz", "gri", "gi", "gr", "ri", "iz", "riz"])
+    #: The order of a plan's exposures:
+    #:
+    #: ``band``
+    #:     Band by band. First pass 1 at every pointing in the first band,
+    #:     then pass 1 in each further band, then pass 2 the same way. So
+    #:     one band's full pass comes first, then colours, then second
+    #:     passes, and a night cut short loses the least important exposures.
+    #: ``visit``
+    #:     Pointing by pointing: every band at one pointing before moving on,
+    #:     for near-simultaneous colours.
+    order: str = "band"
     #: Numbers of passes to plan for. A second pass revisits each pointing
     #: at `dither_deg`, at least three minutes after the first.
     passes: list[int] = field(default_factory=lambda: [1, 2])
@@ -374,9 +385,7 @@ class OneRingConfig:
     prob_outer: float = 0.9
     #: HEALPix resolution OneRing works at.
     resolution: int = 64
-    #: Readout and filter-change overheads, seconds, counted between the
-    #: bands taken at one pointing (OneRing adds its own per-pointing
-    #: overhead and slew time on top).
+    #: Readout after every exposure, seconds.
     readout_s: float = 20.6
     #: One filter change, seconds; also counted in each plan's total time.
     filter_change_s: float = 10.0

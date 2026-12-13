@@ -10,12 +10,23 @@ module runs it on the pointings gwemopt chose
 processes (see `decam_chatterbox.strategy.onering_runner` for why, and for
 exactly what is done around ``run_or``).
 
-OneRing plans in a single band, or one band per pass. A multi-band plan is
-handed to it as a single *visit* per pointing as long as all its bands
-together -- ``n * exptime`` plus readout and filter changes between them --
-so its timing accounts for every exposure, and each visit is then expanded
-into one exposure per band. Consecutive visits alternate the band order
-(``griz``, then ``zirg``) so no filter change is spent between pointings.
+OneRing plans in a single band, or one band per pass, so it orders the
+*pointings*; `plan_schedule` then lays out the exposures in every band, in
+one of two orders (`OneRingConfig.order`):
+
+``band`` (default)
+    Pass 1 at every pointing in the first band, in OneRing's order; then
+    pass 1 in each further band, snaking back and forth over the pointings
+    to keep slews short; then pass 2 the same way. The plan is re-timed
+    (exposure, readout, filter changes, slews; each second pass at least
+    three minutes after the first in its band) and cut at sunrise. A night
+    cut short so loses second passes first, then colours, and keeps one
+    complete band.
+``visit``
+    Every band at one pointing before the next. OneRing is handed one
+    *visit* per pointing as long as all its bands together, so its timing
+    is kept. Consecutive visits alternate the band order (``griz``, then
+    ``zirg``) so no filter change is spent between pointings.
 
 Each plan is written as a CTIO observing-script JSON (the same keys the
 DESGW observing notebooks send to the telescope), ready to check and edit.
@@ -40,6 +51,7 @@ __all__ = [
     "OneRingResult",
     "plan_configurations",
     "visit_seconds",
+    "plan_schedule",
     "expand_exposures",
     "plan_duration",
     "write_flat_skymap",
@@ -53,6 +65,13 @@ RUNNER = Path(__file__).with_name("onering_runner.py")
 
 #: OneRing's own second-pass dither, which its pass logic is keyed on.
 ONERING_DITHER = (0.06389, 0.287436)
+
+#: The exposure orders `plan_schedule` knows.
+ORDERS = ("band", "visit")
+
+#: OneRing's rule: a pointing's second pass at least this long after its
+#: first, seconds.
+SECOND_PASS_GAP_S = 180.0
 
 
 @dataclass(frozen=True)
@@ -74,8 +93,14 @@ class OneRingResult:
     configuration: PlanConfiguration
     #: OneRing visits in order: ra, dec, hex_ra, hex_dec, pass, mjd.
     visits: list[dict] = field(default_factory=list)
-    #: CTIO JSON records, one per exposure.
+    #: The exposures in order, timed; see `plan_schedule`.
+    schedule: list[dict] = field(default_factory=list)
+    #: CTIO JSON records, one per exposure of `schedule`.
     exposures: list[dict] = field(default_factory=list)
+    #: The exposure order used (`OneRingConfig.order`).
+    order: str = "visit"
+    #: Exposures left out because they would end after sunrise.
+    n_dropped: int = 0
     #: Localization probability OneRing reports the plan covers.
     local_prob: float | None = None
     #: Probability inside the supplied pointings, as OneRing measures it.
@@ -100,7 +125,8 @@ class OneRingResult:
 
     @property
     def n_pointings(self) -> int:
-        return len({(v["hex_ra"], v["hex_dec"]) for v in self.visits})
+        # Rounded: a pointing comes back with float noise between passes.
+        return len({(round(v["hex_ra"] % 360.0, 4), round(v["hex_dec"], 4)) for v in self.visits})
 
     @property
     def hours(self) -> float:
@@ -114,11 +140,19 @@ class OneRingResult:
 
     @property
     def window(self) -> tuple[Time, Time] | None:
-        """First and last visit start times."""
-        mjds = [v["mjd"] for v in self.visits if v.get("mjd") is not None]
-        if not mjds:
-            return None
-        return Time(min(mjds), format="mjd", scale="utc"), Time(max(mjds), format="mjd", scale="utc")
+        """Start of the first exposure and end of the last.
+
+        From `schedule`, or without one, the first and last visit starts.
+        """
+        timed = [e for e in self.schedule if e.get("mjd") is not None]
+        if timed:
+            first, last = min(e["mjd"] for e in timed), max(e["end_mjd"] for e in timed)
+        else:
+            mjds = [v["mjd"] for v in self.visits if v.get("mjd") is not None]
+            if not mjds:
+                return None
+            first, last = min(mjds), max(mjds)
+        return Time(first, format="mjd", scale="utc"), Time(last, format="mjd", scale="utc")
 
     def summary(self) -> dict:
         window = self.window
@@ -129,6 +163,8 @@ class OneRingResult:
             "n_pointings": self.n_pointings,
             "n_visits": len(self.visits),
             "n_exposures": len(self.exposures),
+            "order": self.order,
+            "n_dropped_after_sunrise": self.n_dropped,
             "open_shutter_hours": self.hours,
             "duration": self.duration,
             "local_prob": self.local_prob,
@@ -155,7 +191,8 @@ def plan_configurations(config: OneRingConfig) -> list[PlanConfiguration]:
 
 
 def visit_seconds(n_bands: int, config: OneRingConfig) -> float:
-    """Length of one visit (all bands at one pointing), as handed to OneRing.
+    """Length of one visit (`n_bands` bands at one pointing), as handed to
+    OneRing: all the plan's bands with ``order: visit``, one with ``band``.
 
     OneRing adds its own per-visit overhead (readout plus a filter change)
     and the slew on top, so only the overheads *between* bands are counted.
@@ -163,22 +200,150 @@ def visit_seconds(n_bands: int, config: OneRingConfig) -> float:
     return n_bands * config.exptime_s + (n_bands - 1) * (config.readout_s + config.filter_change_s)
 
 
-def expand_exposures(
+def _separation_deg(ra1, dec1, ra2, dec2) -> float:
+    """Great-circle separation, degrees."""
+    ra1, dec1, ra2, dec2 = np.radians([ra1, dec1, ra2, dec2])
+    hav = np.sin((dec2 - dec1) / 2) ** 2 + np.cos(dec1) * np.cos(dec2) * np.sin((ra2 - ra1) / 2) ** 2
+    return float(np.degrees(2 * np.arcsin(np.sqrt(np.clip(hav, 0.0, 1.0)))))
+
+
+def _pass_position(visit: dict, config: OneRingConfig) -> tuple[float, float]:
+    """Where a visit points: OneRing's position, or the configured dither."""
+    ra, dec = float(visit["ra"]), float(visit["dec"])
+    dither = tuple(float(x) for x in config.dither_deg)
+    if visit.get("pass") == 2 and not np.allclose(dither, ONERING_DITHER):
+        ra, dec = float(visit["hex_ra"]) + dither[0], float(visit["hex_dec"]) + dither[1]
+    return ra, dec
+
+
+def _entry(visit: dict, band: str, config: OneRingConfig, mjd) -> dict:
+    ra, dec = _pass_position(visit, config)
+    end = None if mjd is None else mjd + config.exptime_s / 86400.0
+    return {
+        "band": band,
+        "ra": ra,
+        "dec": dec,
+        "hex_ra": float(visit["hex_ra"]),
+        "hex_dec": float(visit["hex_dec"]),
+        "pass": int(visit.get("pass", 1)),
+        "mjd": mjd,
+        "end_mjd": end,
+    }
+
+
+def plan_schedule(
     visits: list[dict],
     bands: str,
     config: OneRingConfig,
-    trigger_id: str,
-) -> list[dict]:
-    """One CTIO JSON exposure per band per OneRing visit.
+    sunrise_mjd: float | None = None,
+) -> tuple[list[dict], int]:
+    """Every exposure of a plan, in observing order, with its times.
 
     Parameters
     ----------
     visits : `list` [`dict`]
-        OneRing visits in order (from the runner).
+        OneRing visits in order (from the runner): ``ra``, ``dec``,
+        ``hex_ra``, ``hex_dec``, ``pass`` and ``mjd``.
     bands : `str`
-        Bands taken at every visit, e.g. ``"griz"``.
+        The plan's bands, priority band first, e.g. ``"griz"``.
     config : `OneRingConfig`
-        Exposure time, dither, proposal and program.
+        ``order``, exposure time, overheads, slew rate and dither.
+    sunrise_mjd : `float`, optional
+        End of the night: with ``order: band``, exposures that would end
+        after it are left out (they are the least important ones).
+
+    Returns
+    -------
+    schedule : `list` [`dict`]
+        Per exposure: ``band``, ``ra``, ``dec`` (where the telescope
+        points), ``hex_ra``, ``hex_dec`` (the pointing), ``pass``, and
+        ``mjd`` and ``end_mjd`` (start and end of the exposure).
+    n_dropped : `int`
+        Exposures left out because they would end after `sunrise_mjd`.
+
+    Notes
+    -----
+    ``order: visit`` keeps OneRing's visit times: the bands of a visit follow
+    each other, each an exposure, readout and filter change after the one
+    before. ``order: band`` re-times the whole plan from OneRing's first
+    visit. Between exposures it allows the readout, a filter change when the
+    band changes, and the slew (`OneRingConfig.slew_s` per
+    `OneRingConfig.slew_deg`), and it holds any second pass until
+    `SECOND_PASS_GAP_S` after the same pointing's first pass in that band.
+    """
+    order = str(config.order).strip().lower()
+    if order not in ORDERS:
+        raise ValueError(f"onering.order must be one of {', '.join(ORDERS)}, not {config.order!r}")
+    if not visits:
+        return [], 0
+    day = 86400.0
+    step = config.exptime_s + config.readout_s + config.filter_change_s
+
+    if order == "visit":
+        schedule = []
+        for i, visit in enumerate(visits):
+            start = visit.get("mjd")
+            for k, band in enumerate(bands if i % 2 == 0 else bands[::-1]):
+                mjd = None if start is None else float(start) + k * step / day
+                schedule.append(_entry(visit, band, config, mjd))
+        return schedule, 0
+
+    # order == "band": the sequence first, then the clock.
+    sequence = []
+    last = None
+    for p in sorted({int(v.get("pass", 1)) for v in visits}):
+        route = [v for v in visits if int(v.get("pass", 1)) == p]
+        if last is not None:
+            # Start from whichever end is nearer where the last pass ended.
+            ends = [_pass_position(route[0], config), _pass_position(route[-1], config)]
+            if _separation_deg(*last, *ends[1]) < _separation_deg(*last, *ends[0]):
+                route = route[::-1]
+        for k, band in enumerate(bands):
+            for visit in route if k % 2 == 0 else route[::-1]:
+                sequence.append((visit, band))
+        final = route if len(bands) % 2 == 1 else route[::-1]
+        last = _pass_position(final[-1], config)
+
+    start = visits[0].get("mjd")
+    if start is None:
+        return [_entry(v, b, config, None) for v, b in sequence], 0
+    t = float(start)
+    first_pass_end: dict = {}
+    schedule = []
+    previous = None
+    for visit, band in sequence:
+        entry = _entry(visit, band, config, t)
+        if previous is not None:
+            gap = config.readout_s
+            gap += config.filter_change_s if band != previous["band"] else 0.0
+            gap += _separation_deg(previous["ra"], previous["dec"], entry["ra"], entry["dec"]) * (
+                config.slew_s / config.slew_deg
+            )
+            t = previous["end_mjd"] + gap / day
+        key = (round(entry["hex_ra"], 6), round(entry["hex_dec"], 6), band)
+        if entry["pass"] == 2 and key in first_pass_end:
+            t = max(t, first_pass_end[key] + SECOND_PASS_GAP_S / day)
+        entry["mjd"], entry["end_mjd"] = t, t + config.exptime_s / day
+        if sunrise_mjd is not None and entry["end_mjd"] > sunrise_mjd:
+            return schedule, len(sequence) - len(schedule)
+        if entry["pass"] == 1:
+            first_pass_end[key] = entry["end_mjd"]
+        schedule.append(entry)
+        previous = entry
+    return schedule, 0
+
+
+def expand_exposures(schedule: list[dict], bands: str, config: OneRingConfig, trigger_id: str) -> list[dict]:
+    """One CTIO JSON exposure per entry of a plan's schedule.
+
+    Parameters
+    ----------
+    schedule : `list` [`dict`]
+        The plan's exposures in order (`plan_schedule`).
+    bands : `str`
+        The plan's bands, for the ``comment`` field.
+    config : `OneRingConfig`
+        Exposure time, proposal and program.
     trigger_id : `str`
         Superevent id, for the ``comment`` field.
 
@@ -186,32 +351,30 @@ def expand_exposures(
     -------
     exposures : `list` [`dict`]
     """
+    numbers: dict = {}
     exposures = []
-    dither = tuple(float(x) for x in config.dither_deg)
-    for i, visit in enumerate(visits):
-        ra, dec = float(visit["ra"]), float(visit["dec"])
-        if visit.get("pass") == 2 and not np.allclose(dither, ONERING_DITHER):
-            ra, dec = float(visit["hex_ra"]) + dither[0], float(visit["hex_dec"]) + dither[1]
-        order = bands if i % 2 == 0 else bands[::-1]
-        for band in order:
-            exposures.append(
-                {
-                    "expType": "object",
-                    "object": f"DESGW: {trigger_id}",
-                    "expTime": int(round(config.exptime_s)),
-                    "wait": "False",
-                    "filter": band,
-                    "program": config.program,
-                    "RA": round(ra % 360.0, 6),
-                    "dec": round(dec, 5),
-                    "propid": config.propid,
-                    "comment": (
-                        f"DESGW strategy {bands} on {trigger_id}: visit {i + 1}, filter {band}, "
-                        f"pass {visit.get('pass', 1)}"
-                    ),
-                    "HEX": -999,
-                }
-            )
+    for entry in schedule:
+        pointing = numbers.setdefault(
+            (round(entry["hex_ra"], 6), round(entry["hex_dec"], 6)), len(numbers) + 1
+        )
+        exposures.append(
+            {
+                "expType": "object",
+                "object": f"DESGW: {trigger_id}",
+                "expTime": int(round(config.exptime_s)),
+                "wait": "False",
+                "filter": entry["band"],
+                "program": config.program,
+                "RA": round(entry["ra"] % 360.0, 6),
+                "dec": round(entry["dec"], 5),
+                "propid": config.propid,
+                "comment": (
+                    f"DESGW strategy {bands} on {trigger_id}: pointing {pointing}, filter {entry['band']}, "
+                    f"pass {entry['pass']}"
+                ),
+                "HEX": -999,
+            }
+        )
     return exposures
 
 
@@ -333,7 +496,9 @@ def run_onering(
             "prob_inner": config.prob_inner,
             "passes": configuration.passes,
             "first_band": configuration.bands[0],
-            "visit_s": visit_seconds(len(configuration.bands), config),
+            "visit_s": visit_seconds(
+                len(configuration.bands) if str(config.order).strip().lower() == "visit" else 1, config
+            ),
             "mjd": float(start.mjd),
             "creation_time": trigger.time_created,
             "trigger_id": trigger.superevent_id,
@@ -366,7 +531,19 @@ def run_onering(
             raise RuntimeError(f"{data['error']} (see {result.log_path})")
         if not result.visits:
             raise RuntimeError("OneRing scheduled no visits (nothing observable tonight?)")
-        result.exposures = expand_exposures(result.visits, configuration.bands, config, trigger.superevent_id)
+        result.order = str(config.order).strip().lower()
+        result.schedule, result.n_dropped = plan_schedule(
+            result.visits, configuration.bands, config, data.get("sunrise_mjd")
+        )
+        if result.n_dropped:
+            logger.info(
+                "%s: %d exposures would end after sunrise and were left out",
+                configuration.name,
+                result.n_dropped,
+            )
+        result.exposures = expand_exposures(
+            result.schedule, configuration.bands, config, trigger.superevent_id
+        )
         result.duration = plan_duration(result.exposures, config)
         result.json_path = out_dir / f"{trigger.superevent_id}_{configuration.name}.json"
         result.json_path.write_text(json.dumps(result.exposures, indent=1))

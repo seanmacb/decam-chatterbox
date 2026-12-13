@@ -142,40 +142,13 @@ def plot_pointings(
     return out_path
 
 
-def _exposure_frames(visits, exposures, bands, seconds_per_exposure):
-    """Each exposure in plan order: its band, position, pass and start time.
-
-    Exposure ``j`` belongs to visit ``j // len(bands)`` (as
-    `decam_chatterbox.strategy.onering.expand_exposures` builds them), and
-    starts ``j % len(bands)`` exposures after its visit does.
-    """
-    nb = len(bands)
-    frames = []
-    for j, exposure in enumerate(exposures):
-        visit = visits[j // nb] if j // nb < len(visits) else {}
-        mjd = visit.get("mjd")
-        if mjd is not None:
-            mjd = float(mjd) + (j % nb) * seconds_per_exposure / 86400.0
-        frames.append(
-            {
-                "band": exposure["filter"],
-                "ra": float(exposure["RA"]),
-                "dec": float(exposure["dec"]),
-                "pass": int(visit.get("pass", 1)),
-                "mjd": mjd,
-            }
-        )
-    return frames
-
-
 def animate_plan(
     localization: Localization,
     visits: list[dict],
     out_path: str | Path,
     title: str,
-    exposures: list[dict] | None = None,
+    schedule: list[dict] | None = None,
     bands: str = "",
-    seconds_per_exposure: float = 0.0,
     max_frames: int = 60,
     fps: float = 4.0,
     hold_frames: int = 8,
@@ -199,14 +172,13 @@ def animate_plan(
     title : `str`
         First line of the figure title; the second gives progress and the
         time of the latest exposure.
-    exposures : `list` [`dict`], optional
-        The plan's exposures in order, as
-        `decam_chatterbox.strategy.onering.expand_exposures` makes them (one
-        per band per visit). Without them, a single panel shows the visits.
+    schedule : `list` [`dict`], optional
+        The plan's exposures in observing order, each with ``band``,
+        ``ra``, ``dec``, ``pass`` and ``mjd``
+        (`decam_chatterbox.strategy.onering.plan_schedule`). Without them,
+        a single panel shows the visits.
     bands : `str`
         The plan's bands, e.g. ``"griz"``: one panel each, in this order.
-    seconds_per_exposure : `float`
-        Exposure time plus overheads, to time the exposures within a visit.
     max_frames : `int`
         Upper limit on drawing frames, before the final hold.
     fps : `float`
@@ -229,8 +201,8 @@ def animate_plan(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if exposures and bands:
-        items = _exposure_frames(visits, exposures, bands, seconds_per_exposure)
+    if schedule and bands:
+        items = schedule
         panels = list(dict.fromkeys(bands))
         unit = "exposure"
     else:

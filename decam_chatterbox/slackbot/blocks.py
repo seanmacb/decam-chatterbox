@@ -689,6 +689,16 @@ def build_pointings_blocks(trigger: Trigger, plan, out_dir) -> list[dict[str, An
     return blocks
 
 
+#: How each `OneRingConfig.order` takes a plan's exposures, for the post.
+_ORDER_TEXT = {
+    "band": (
+        "Exposures go band by band: pass 1 at every pointing in the first band, then each further "
+        "band, then pass 2 the same way."
+    ),
+    "visit": "Exposures go pointing by pointing: every band at one pointing before the next.",
+}
+
+
 def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dict[str, Any]]:
     """The thread reply summarizing every OneRing plan.
 
@@ -711,7 +721,8 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     lines = [
         f":world_map: *OneRing observing plans for {trigger.superevent_id}*: {len(ok)} of {len(results)} "
         f"configurations, {config.exptime_s:g} s per band, second pass dithered by "
-        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg."
+        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg. "
+        + _ORDER_TEXT.get(str(config.order).strip().lower(), "")
     ]
     if ok:
         header = (
@@ -731,6 +742,13 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
             for r in ok
             if r.prob_outer is not None and r.prob_outer < config.prob_outer - 1e-6
         }
+        cut = [r for r in ok if r.n_dropped]
+        if cut:
+            lines.append(
+                "*Cut at sunrise:* "
+                + "; ".join(f"{r.name} leaves out its last {r.n_dropped} exposures" for r in cut[:6])
+                + "."
+            )
         if capped:
             lines.append(
                 f"OneRing's outer probability level was capped at {min(capped):.0%}: the gwemopt pointings "
@@ -794,7 +812,7 @@ def build_airmass_blocks(
         table.append(f"{row['name']:<12} {total}" + ("  |  ".join(cells) or "not observable"))
     lines.append("```" + "\n".join(table) + "```")
     blocks = [_section("\n".join(lines))]
-    note = "Times in UTC. One plot per plan follows; the shaded orange span is OneRing's plan."
+    note = "Times in UTC. One plot per plan follows; the shaded orange span is the plan as scheduled tonight."
     if scheduled:
         note += (
             " T_tot = exposure time + filter changes + slews, from each plan's observing script "

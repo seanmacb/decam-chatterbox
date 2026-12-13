@@ -1,4 +1,4 @@
-"""Tests for the plan GIF: a panel per band, exposures timed in visits."""
+"""Tests for the plan GIF: a panel per band, exposures in schedule order."""
 
 import healpy as hp
 import numpy as np
@@ -7,8 +7,8 @@ from PIL import Image
 
 from decam_chatterbox.config import OneRingConfig
 from decam_chatterbox.models import Localization
-from decam_chatterbox.plots.strategy import _exposure_frames, animate_plan
-from decam_chatterbox.strategy.onering import expand_exposures
+from decam_chatterbox.plots.strategy import animate_plan
+from decam_chatterbox.strategy.onering import plan_schedule
 
 VISITS = [
     {"ra": 60.0, "dec": -40.0, "hex_ra": 60.0, "hex_dec": -40.0, "pass": 1, "mjd": 61000.10},
@@ -26,33 +26,15 @@ def blob(nside=64):
     return Localization(prob / prob.sum(), nside, 0.9, "test")
 
 
-def test_exposure_frames_follow_visits_and_band_order():
-    exposures = expand_exposures(VISITS, "gri", OneRingConfig(), "S1")
-    frames = _exposure_frames(VISITS, exposures, "gri", seconds_per_exposure=120.0)
-    assert [f["band"] for f in frames] == list("gri") + list("irg") + list("gri")
-    assert [f["pass"] for f in frames] == [1] * 6 + [2] * 3
-    # Each starts one exposure-length after the one before it in its visit.
-    assert frames[1]["mjd"] - frames[0]["mjd"] == pytest.approx(120.0 / 86400.0)
-    assert frames[3]["mjd"] == pytest.approx(61000.11)
-
-
 @pytest.mark.parametrize("bands, size_ratio", [("gi", "wide"), ("griz", "grid")])
 def test_animate_plan_draws_a_panel_per_band(tmp_path, bands, size_ratio):
-    exposures = expand_exposures(VISITS, bands, OneRingConfig(), "S1")
-    path = animate_plan(
-        blob(),
-        VISITS,
-        tmp_path / "plan.gif",
-        "test",
-        exposures=exposures,
-        bands=bands,
-        seconds_per_exposure=120.0,
-    )
+    schedule, _ = plan_schedule(VISITS, bands, OneRingConfig())
+    path = animate_plan(blob(), VISITS, tmp_path / "plan.gif", "test", schedule=schedule, bands=bands)
     with Image.open(path) as im:
         width, height = im.size
         # One frame per exposure; Pillow merges the identical hold frames
         # into the last one, which is shown longer.
-        assert im.n_frames == len(exposures)
+        assert im.n_frames == len(schedule)
         im.seek(im.n_frames - 1)
         last = im.info["duration"]
         im.seek(0)

@@ -229,8 +229,13 @@ onering:
   main_injector_dir: ""          # e.g. /data/des70.a/data/desgw/O4/Main-Injector-O4b
   python: python3                # the Main-Injector environment's interpreter
   data_dir: ""                   # $DATA_DIR; empty means <main_injector_dir>/data
-  bands: [griz, gri, gi, gr, ri, iz, riz]
+  bands: [griz, gri, gi, gr, ri, iz, riz]   # first band of each = priority band
   passes: [1, 2]
+  # band: pass 1 at every pointing in the first band, then in each further
+  #       band, then pass 2 the same way (one complete band first, then
+  #       colours, then second passes).
+  # visit: every band at one pointing before moving on (simultaneous colours).
+  order: band
   exptime_s: 90.0                # per band
   dither_deg: [0.06389, 0.287436]  # second-pass offset (RA, Dec)
   prob_inner: 0.5
