@@ -300,8 +300,11 @@ def test_band_order_completes_a_band_then_colours_then_second_passes():
     # Pass 2 starts at the end nearer where pass 1 finished, in g again.
     assert got[9:12] == [(2, "g", 14.0), (2, "g", 12.0), (2, "g", 10.0)]
     assert [b for _, b, _ in got[9:]] == list("ggg" "rrr" "iii")
-    # Second passes sit at OneRing's dither.
-    assert schedule[9]["ra"] == pytest.approx(14.06389)
+    # Second passes sit one default dither length from their pointing.
+    from decam_chatterbox.strategy.onering import _separation_deg
+
+    size = float(np.hypot(*cfg.dither_deg))
+    assert _separation_deg(14.0, 0.0, schedule[9]["ra"], schedule[9]["dec"]) == pytest.approx(size, rel=1e-3)
     # Times only move forward, and the plan starts at OneRing's first visit.
     starts = [e["mjd"] for e in schedule]
     assert starts[0] == pytest.approx(61000.1)
@@ -400,6 +403,39 @@ def test_shift_schedule_keeps_order_and_spacing():
     assert result.window[0].mjd == pytest.approx(61000.2)
 
 
+def test_optimized_dither_moves_every_second_pass_the_same_way_on_the_sky():
+    from decam_chatterbox.astro.decam import offsets_from_boresight
+    from decam_chatterbox.strategy.onering import second_pass_offset
+
+    cfg = OneRingConfig()
+    assert cfg.dither_mode == "optimize"
+    choice = second_pass_offset(cfg)
+    # Same size as the default dither, in a direction at least as good.
+    assert np.hypot(choice.x_deg, choice.y_deg) == pytest.approx(np.hypot(*cfg.dither_deg))
+    assert choice.recovered >= choice.reference_recovered
+    for dec in (0.0, -40.0, -75.0):
+        visits = [visit(100.0, dec), visit(100.06, dec + 0.29, 2, 61000.2, 100.0, dec)]
+        schedule, _ = plan_schedule(visits, "g", cfg)
+        x, y = offsets_from_boresight(100.0, dec, [schedule[1]["ra"]], [schedule[1]["dec"]])
+        # The same focal-plane offset at every declination.
+        assert (x[0], y[0]) == pytest.approx((choice.x_deg, choice.y_deg), abs=1e-6)
+
+
+def test_fixed_dither_keeps_onering_positions():
+    cfg = OneRingConfig()
+    cfg.dither_mode = "fixed"
+    visits = [visit(10.0, -40.0), visit(10.06389, -39.712564, 2, 61000.2, 10.0, -40.0)]
+    schedule, _ = plan_schedule(visits, "g", cfg)
+    assert (schedule[1]["ra"], schedule[1]["dec"]) == pytest.approx((10.06389, -39.712564))
+
+
+def test_unknown_dither_mode_is_refused():
+    cfg = OneRingConfig()
+    cfg.dither_mode = "spiral"
+    with pytest.raises(ValueError, match="onering.dither_mode"):
+        plan_schedule([visit(10.0, -40.0), visit(10.0, -39.7, 2, 61000.2, 10.0, -40.0)], "g", cfg)
+
+
 def test_unknown_order_is_refused():
     cfg = OneRingConfig()
     cfg.order = "random"
@@ -409,6 +445,7 @@ def test_unknown_order_is_refused():
 
 def test_expand_exposures_applies_a_custom_dither_to_second_passes():
     cfg = OneRingConfig()
+    cfg.dither_mode = "fixed"
     cfg.dither_deg = [0.5, -0.5]
     visits = [visit(10.06389, -39.712564, 2, 1.0, 10.0, -40.0)]
     schedule, _ = plan_schedule(visits, "i", cfg)

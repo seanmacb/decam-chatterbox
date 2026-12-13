@@ -241,6 +241,10 @@ onering:
   order: band
   exptime_s: 90.0                # per band
   dither_deg: [0.06389, 0.287436]  # second-pass offset (RA, Dec)
+  # optimize: keep dither_deg's size, but scan every direction and take the
+  #           one that images the most of the first pass's chip gaps.
+  # fixed:    dither_deg as given.
+  dither_mode: optimize
   prob_inner: 0.5
   prob_outer: 0.9                # capped at what the gwemopt pointings cover
   resolution: 64

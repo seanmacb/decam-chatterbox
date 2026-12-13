@@ -699,6 +699,21 @@ _ORDER_TEXT = {
 }
 
 
+def _dither_text(config) -> str:
+    """How the second pass is offset, for the OneRing post."""
+    from ..strategy.onering import second_pass_offset
+
+    choice = second_pass_offset(config)
+    if choice is None:
+        return f"second pass dithered by ({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg (RA, Dec)."
+    size = (choice.x_deg**2 + choice.y_deg**2) ** 0.5
+    return (
+        f"second pass dithered {size:.2f} deg by ({choice.x_deg:+.3f}, {choice.y_deg:+.3f}) deg (along RA, "
+        f"Dec), the direction that images the most chip gaps: {choice.recovered:.1%} of them "
+        f"({choice.reference_recovered:.1%} for OneRing's default direction)."
+    )
+
+
 def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dict[str, Any]]:
     """The thread reply summarizing every OneRing plan.
 
@@ -720,8 +735,7 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     ok = [r for r in results if r.ok]
     lines = [
         f":world_map: *OneRing observing plans for {trigger.superevent_id}*: {len(ok)} of {len(results)} "
-        f"configurations, {config.exptime_s:g} s per band, second pass dithered by "
-        f"({config.dither_deg[0]:g}, {config.dither_deg[1]:g}) deg. "
+        f"configurations, {config.exptime_s:g} s per band, {_dither_text(config)} "
         + _ORDER_TEXT.get(str(config.order).strip().lower(), "")
     ]
     if ok:

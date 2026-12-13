@@ -273,8 +273,8 @@ python -m decam_chatterbox.cli strategy saved_notice.json --channel C0123456789 
 [OneRing](https://github.com/SSantosLab/Main-Injector/blob/master/python/OneRing.py)
 is run on those pointings (handed to it as its `hexFile`) for every band set
 in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
-`onering.passes` (one or two; the second pass is dithered by
-`[0.06389, 0.287436]` deg), at 90 s per band over the 90% region:
+`onering.passes` (one or two; see below for the second pass's dither), at
+90 s per band over the 90% region:
 
 - Each plan is saved as a CTIO observing-script JSON
   (`<superevent>_<bands>_<n>pass.json`, the keys the DESGW observing notebooks
@@ -310,6 +310,20 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
     long as all its bands together, so its timing counts every exposure. The
     band order alternates between consecutive pointings (`griz`, `zirg`) to
     save filter changes.
+- The second pass is offset to fill the first pass's chip gaps. With
+  `onering.dither_mode: optimize` (the default) its size is that of
+  `onering.dither_deg` (OneRing's `[0.06389, 0.287436]` deg, 0.29 deg). Its
+  direction is chosen by scanning every direction 1 deg apart in the focal
+  plane (along x, along y, and all between) and taking the one whose CCDs
+  image the most of the first pass's chip gaps. The gaps are mapped at
+  3 arcsec, between CCDs only: the outer edge and the dead CCDs' notches
+  don't count.
+
+  The best direction, (-0.138, -0.260) deg, images 82.6% of the gaps;
+  OneRing's own direction gives 82.3%. Shifting along RA alone gives only
+  27%, because it slides along the long row gaps. The offset is applied in
+  the focal plane, so it is the same on the sky at every declination.
+  `dither_mode: fixed` uses `dither_deg` as given, in RA and Dec.
 - OneRing finds no pointings at all if its outer probability level is more
   than the pointings hold, so that level is capped at what they cover (by
   OneRing's own measure), and the reply says so.

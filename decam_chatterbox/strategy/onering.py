@@ -235,11 +235,50 @@ def _separation_deg(ra1, dec1, ra2, dec2) -> float:
     return float(np.degrees(2 * np.arcsin(np.sqrt(np.clip(hav, 0.0, 1.0)))))
 
 
-def _pass_position(visit: dict, config: OneRingConfig) -> tuple[float, float]:
-    """Where a visit points: OneRing's position, or the configured dither."""
-    ra, dec = float(visit["ra"]), float(visit["dec"])
+#: The second-pass offsets `second_pass_offset` knows.
+DITHER_MODES = ("optimize", "fixed")
+
+
+def second_pass_offset(config: OneRingConfig):
+    """The second pass's offset when `OneRingConfig.dither_mode` is
+    ``optimize``, else None.
+
+    Returns
+    -------
+    choice : `decam_chatterbox.astro.decam.DitherChoice` or None
+        The direction, at the size of `OneRingConfig.dither_deg`, whose CCDs
+        image the most of the first pass's chip gaps; compared with
+        `dither_deg` itself, read as a focal-plane offset. Worked out once
+        per process and cached.
+    """
+    from ..astro.decam import best_dither
+
+    mode = str(config.dither_mode).strip().lower()
+    if mode not in DITHER_MODES:
+        raise ValueError(
+            f"onering.dither_mode must be one of {', '.join(DITHER_MODES)}, not {config.dither_mode!r}"
+        )
+    if mode == "fixed":
+        return None
     dither = tuple(float(x) for x in config.dither_deg)
-    if visit.get("pass") == 2 and not np.allclose(dither, ONERING_DITHER):
+    return best_dither(float(np.hypot(*dither)), dither)
+
+
+def _pass_position(visit: dict, config: OneRingConfig) -> tuple[float, float]:
+    """Where a visit points: OneRing's position, or the chosen dither."""
+    from ..astro.decam import offset_position
+
+    ra, dec = float(visit["ra"]), float(visit["dec"])
+    if visit.get("pass") != 2:
+        return ra, dec
+    choice = second_pass_offset(config)
+    if choice is not None:
+        ra2, dec2 = offset_position(
+            float(visit["hex_ra"]), float(visit["hex_dec"]), choice.x_deg, choice.y_deg
+        )
+        return float(ra2[0]), float(dec2[0])
+    dither = tuple(float(x) for x in config.dither_deg)
+    if not np.allclose(dither, ONERING_DITHER):
         ra, dec = float(visit["hex_ra"]) + dither[0], float(visit["hex_dec"]) + dither[1]
     return ra, dec
 
@@ -741,6 +780,16 @@ def run_onering_plans(
             start = trigger.event_time
     skymap = write_flat_skymap(trigger, out_dir / f"{trigger.superevent_id}_flat.fits")
     configurations = plan_configurations(config)
+    # Choose the second-pass offset once, before the plans run in parallel.
+    choice = second_pass_offset(config)
+    if choice is not None:
+        logger.info(
+            "Second-pass dither (%.3f, %.3f) deg images %.1f%% of the chip gaps (dither_deg: %.1f%%)",
+            choice.x_deg,
+            choice.y_deg,
+            100 * choice.recovered,
+            100 * choice.reference_recovered,
+        )
     logger.info(
         "Running OneRing for %d configurations of %s with %s",
         len(configurations),
