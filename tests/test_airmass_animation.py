@@ -212,3 +212,26 @@ def test_run_service_waits_for_the_animation_before_exiting(tmp_path, notice, an
     run_service(animated_config, paths=[path])
     posts = tmp_path / "work" / "posts"
     assert list(posts.glob("*_airmass.json")), "the daemon thread was joined, not abandoned"
+
+
+def test_moon_avoidance_circle_is_at_its_radius_and_splits_at_the_seam():
+    from astropy.coordinates import angular_separation
+
+    from decam_chatterbox.plots.airmass_animation import small_circle
+
+    for ra, dec in ((120.0, -20.0), (0.0, -85.0), (85.0, 40.0)):
+        cra, cdec = small_circle(ra, dec, 30.0, seam_ra_deg=90.0)
+        ok = np.isfinite(cra)
+        sep = np.degrees(
+            angular_separation(np.radians(cra[ok]), np.radians(cdec[ok]), np.radians(ra), np.radians(dec))
+        )
+        assert np.allclose(sep, 30.0, atol=1e-6)
+    # Centred on the seam: drawn as two arcs, never straight across the map.
+    cra, _ = small_circle(85.0, 0.0, 30.0, seam_ra_deg=90.0)
+    assert np.isnan(cra).sum() == 2
+    arcs = np.split(cra, np.flatnonzero(np.isnan(cra)))
+    for arc in arcs:
+        side = (arc[np.isfinite(arc)] - 90.0) % 360.0
+        assert np.all(np.abs(np.diff(side)) < 180.0)
+    # Far from the seam: one closed line.
+    assert not np.isnan(small_circle(270.0, 0.0, 30.0, seam_ra_deg=90.0)[0]).any()

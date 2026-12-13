@@ -482,6 +482,7 @@ def _start_animation(
                 peak=peak,
                 fps=settings.fps,
                 dpi=settings.dpi,
+                moon_avoid_deg=settings.moon_avoid_deg,
             )
             report.animation = path
         except Exception as exc:
@@ -530,6 +531,19 @@ def _start_host_ranking(
         / "skymaps"
         / skymap_file_name(trigger.superevent_id, trigger.alert_type)
     )
+
+    # Import gwhost and what it pulls in (lsdb, dask, astroquery: hundreds of
+    # modules) here, before the thread starts, rather than in it, so its
+    # imports do not run alongside the strategy on the main thread.
+    try:
+        import astroquery.vizier  # noqa: F401
+        import gwhost
+        import gwhost.plotting  # noqa: F401
+        import lsdb  # noqa: F401
+    except ImportError as exc:
+        logger.warning("No host ranking for %s: %s", trigger.superevent_id, exc)
+        report.warnings.append(f"host ranking skipped: {exc}")
+        return
 
     def rank_and_post() -> None:
         # Everything is caught: a failed ranking must never take the alert

@@ -121,6 +121,9 @@ airmass_animation:
   # How long `serve` waits, once stopping, for an animation still in
   # progress. Keep it below systemd's TimeoutStopSec.
   shutdown_wait_s: 30.0
+  # A dashed circle of this radius (deg) around the Moon on every frame; 0
+  # for none.
+  moon_avoid_deg: 30.0
 
 hosts:
   # Host-galaxy candidates, ranked with gwhost (LSSTDESC/Cat_NERSC_LSDB) and

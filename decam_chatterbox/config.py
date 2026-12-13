@@ -210,6 +210,9 @@ class AirmassAnimationConfig:
     #: below a service manager's stop timeout (systemd's ``TimeoutStopSec``),
     #: which otherwise kills the process mid-wait.
     shutdown_wait_s: float = 30.0
+    #: Radius of the avoidance zone drawn around the Moon, degrees; 0 for
+    #: none.
+    moon_avoid_deg: float = 30.0
 
 
 @dataclass

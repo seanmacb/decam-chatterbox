@@ -157,6 +157,28 @@ def _zoom_grid(ra_deg: float, dec_deg: float, radius_deg: float, n: int = 90):
     return np.meshgrid(ra_deg + dx, np.clip(dec_deg + dy, -90.0, 90.0))
 
 
+def small_circle(
+    ra_deg: float, dec_deg: float, radius_deg: float, seam_ra_deg: float, n: int = 241
+) -> tuple[np.ndarray, np.ndarray]:
+    """Points `radius_deg` from (`ra_deg`, `dec_deg`), as a closed line.
+
+    A NaN is put wherever the circle crosses `seam_ra_deg`, the RA at the
+    edge of an all-sky projection, so that it is drawn as two arcs rather
+    than with a line straight across the map.
+    """
+    bearing = np.radians(np.linspace(0.0, 360.0, n))
+    lat0, lon0, r = np.radians(dec_deg), np.radians(ra_deg), np.radians(radius_deg)
+    lat = np.arcsin(np.sin(lat0) * np.cos(r) + np.cos(lat0) * np.sin(r) * np.cos(bearing))
+    lon = lon0 + np.arctan2(
+        np.sin(bearing) * np.sin(r) * np.cos(lat0), np.cos(r) - np.sin(lat0) * np.sin(lat)
+    )
+    ra = np.degrees(lon) % 360.0
+    dec = np.degrees(lat)
+    side = (ra - seam_ra_deg) % 360.0
+    jumps = np.flatnonzero(np.abs(np.diff(side)) > 180.0) + 1
+    return np.insert(ra, jumps, np.nan), np.insert(dec, jumps, np.nan)
+
+
 def _cell_centres(lon: np.ndarray, lat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Centres of a corner grid's cells, since the mesh is drawn flat."""
     clon = 0.25 * (lon[:-1, :-1] + lon[1:, :-1] + lon[:-1, 1:] + lon[1:, 1:])
@@ -174,6 +196,7 @@ def plot_airmass_animation(
     peak: tuple[float, float] | None = None,
     fps: int = 8,
     dpi: int = 80,
+    moon_avoid_deg: float = 30.0,
 ) -> Path:
     """Animate airmass at CTIO over night zero, with the localization contour.
 
@@ -199,6 +222,10 @@ def plot_airmass_animation(
         Playback speed.
     dpi : `int`
         Frame resolution. Kept modest: a night is dozens of frames.
+    moon_avoid_deg : `float`
+        Radius of the avoidance zone drawn around the Moon each frame, and
+        reported when the most probable position falls inside it. 0 draws
+        none.
 
     Returns
     -------
@@ -316,12 +343,30 @@ def plot_airmass_animation(
         va="center",
         zorder=6,
     )
+    # The avoidance zone: a dashed circle around the Moon, on both panels.
+    avoid_rings = []
+    if moon_avoid_deg > 0:
+        avoid_rings = [
+            ax.plot(
+                [],
+                [],
+                transform=ax.get_transform("world"),
+                color="#333333",
+                linestyle="--",
+                linewidth=1.3,
+                zorder=6,
+            )[0]
+            for ax in panels
+        ]
     panels[0].set_title("All sky", fontsize=9)
     if zoomed:
         panels[1].set_title("Localization", fontsize=9)
 
     cbar = fig.colorbar(meshes[0], ax=panels, location="bottom", pad=0.18, shrink=0.6, aspect=40)
-    cbar.set_label(f"Airmass at CTIO (grey: below the horizon or above {mask_above:g})")
+    cbar.set_label(
+        f"Airmass at CTIO (grey: below the horizon or above {mask_above:g})"
+        + (f"; dashed: {moon_avoid_deg:g} deg Moon avoidance zone" if avoid_rings else "")
+    )
     headline = fig.suptitle("", fontsize=11)
 
     def peak_text(mjd: float, lst_deg: float) -> str:
@@ -338,6 +383,8 @@ def plot_airmass_animation(
         )
         if np.isfinite(moon.separation_deg[index]):
             text += f", {moon.separation_deg[index]:.0f} deg from the most probable position"
+            if moon_avoid_deg > 0 and moon.separation_deg[index] < moon_avoid_deg:
+                text += f" -- inside the {moon_avoid_deg:g} deg avoidance zone"
         return text
 
     def draw(index: int):
@@ -345,6 +392,10 @@ def plot_airmass_animation(
         for mark in moon_marks:
             mark.set_data([moon.ra_deg[index]], [moon.dec_deg[index]])
         moon_label.set_position((moon.ra_deg[index], moon.dec_deg[index]))
+        if avoid_rings:
+            ring = small_circle(moon.ra_deg[index], moon.dec_deg[index], moon_avoid_deg, seam)
+            for line in avoid_rings:
+                line.set_data(*ring)
         for mesh, (clon, clat) in zip(meshes, centres):
             mesh.set_array(airmass_on_grid(clon, clat, mjd, mask_above, lst_deg=lst[index]).ravel())
         when = Time(mjd, format="mjd", scale="utc")

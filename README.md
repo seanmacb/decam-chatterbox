@@ -91,7 +91,9 @@ coloured, so a field on the horizon cannot be mistaken for one that is merely
 a little worse. Each frame's title gives the time and the airmass of the most
 probable position, and the Moon is drawn where it is at that moment, with its
 illumination, altitude and separation from the most probable position in the
-title. It uses the same altitude calculation as the dark-hours
+title. A dashed circle marks a 30 deg avoidance zone around the Moon
+(`airmass_animation.moon_avoid_deg`, 0 for none), and the title says when the
+most probable position is inside it. It uses the same altitude calculation as the dark-hours
 map and the visibility windows, so all three agree. Rendering a night takes
 tens of seconds, which the first post cannot afford, so it runs on a
 background thread and never delays an alert; it is a GIF because Slack plays
