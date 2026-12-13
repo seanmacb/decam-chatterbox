@@ -29,6 +29,7 @@ __all__ = [
     "build_pointings_blocks",
     "build_onering_blocks",
     "build_airmass_blocks",
+    "build_hosts_blocks",
     "plain_text_summary",
     "MAX_SECTION_CHARS",
 ]
@@ -740,16 +741,18 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     ]
     if ok:
         header = (
-            f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'T_tot':>5} {'P(loc)':>6}  window (UTC)"
+            f"{'plan':<12} {'fields':>6} {'expos':>5} {'hours':>5} {'T_tot':>5} {'P(int)':>6} {'deg2':>5}"
+            "  window (UTC)"
         )
         rows = [header]
         for r in ok:
             window = r.window
             span = f"{window[0].strftime('%m-%d %H:%M')}-{window[1].strftime('%H:%M')}" if window else "--"
-            prob = f"{r.local_prob:.0%}" if r.local_prob is not None else "--"
+            prob = f"{r.prob_integrated:.1%}" if r.prob_integrated is not None else "--"
+            area = f"{r.area_deg2:.0f}" if r.area_deg2 is not None else "--"
             total = f"{r.total_s / 3600.0:5.2f}" if r.total_s else f"{'--':>5}"
             counts = f"{r.n_pointings:>6} {len(r.exposures):>5} {r.hours:>5.1f} {total}"
-            rows.append(f"{r.name:<12} {counts} {prob:>6}  {span}")
+            rows.append(f"{r.name:<12} {counts} {prob:>6} {area:>5}  {span}")
         lines.append("```" + "\n".join(rows) + "```")
         capped = {
             round(r.prob_outer, 3)
@@ -781,7 +784,9 @@ def build_onering_blocks(trigger: Trigger, results, config, out_dir) -> list[dic
     blocks = [_section("\n".join(lines))]
     blocks.append(
         _context(
-            "P(loc) is the localization probability OneRing reports the plan covers. Hours are open-shutter "
+            "P(int) is the skymap's probability integrated over the area the plan images -- the union of "
+            "every exposure's CCDs, both passes and their dither, chip gaps left out -- and deg2 that "
+            "area. Hours are open-shutter "
             "time; T_tot (hours) adds filter changes and slews. One CTIO JSON per plan, plus "
             f"strategies.json, saved to `{out_dir}`. Animated GIFs follow."
         )
@@ -962,3 +967,102 @@ def plain_text_summary(trigger: Trigger, priority: PriorityAssessment | None = N
         return f"{prefix}{trigger.superevent_id}: RETRACTED"
     area = f"{trigger.geometry.area_deg2:,.0f} deg^2" if trigger.geometry else "no localization"
     return f"{prefix}{trigger.superevent_id} ({trigger.alert_type}): {area}"
+
+
+#: Slack allows at most this many blocks in a message.
+MAX_BLOCKS = 50
+
+
+def _host_rows(table) -> list[str]:
+    """One fixed-width line per ranked galaxy, for a code block."""
+    import math
+
+    def num(value, spec, width):
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return "--".rjust(width)
+        return format(value, spec).rjust(width) if math.isfinite(value) else "--".rjust(width)
+
+    lines = [f"{'#':>3} {'name':<26} {'RA':>7} {'Dec':>7} {'D/Mpc':>5} {'logM*':>5} {'P_host':>6}"]
+    for _, row in table.iterrows():
+        cells = [
+            f"{int(row['rank']):>3}",
+            f"{str(row.get('name', ''))[:26]:<26}",
+            num(row["ra"], ".3f", 7),
+            num(row["dec"], "+.3f", 7),
+            num(row.get("dist"), ".0f", 5),
+            num(row.get("logmass"), ".2f", 5),
+            num(100 * float(row["prob_host"]), ".2f", 5) + "%",
+        ]
+        lines.append(" ".join(cells))
+    return lines
+
+
+def build_hosts_blocks(trigger: Trigger, ranking, top_plot: int) -> list[dict[str, Any]]:
+    """The thread reply with the ranked host-galaxy candidates.
+
+    Parameters
+    ----------
+    trigger : `Trigger`
+        The notice ranked.
+    ranking : `decam_chatterbox.hosts.HostRanking`
+        The ranking, with its listed galaxies in `HostRanking.table`.
+    top_plot : `int`
+        How many are in the plots attached.
+
+    Returns
+    -------
+    blocks : `list` [`dict`]
+        A summary, then every listed galaxy in fixed-width sections, each
+        within Slack's limit, then a note on reading the numbers.
+    """
+    table = ranking.table
+    n_list = 0 if table is None else len(table)
+    weights = " x ".join(ranking.weights) or "none"
+    summary = (
+        f":milky_way: *Host-galaxy candidates for {trigger.superevent_id}*: {ranking.n_galaxies:,} "
+        f"{ranking.catalog} galaxies in the {ranking.credible_level:.0%} region "
+        f"({ranking.area_deg2:,.0f} deg^2, "
+        f"D = {ranking.dist_mean_mpc:.0f} +/- {ranking.dist_std_mpc:.0f} Mpc), "
+        f"ranked by 3D localization x {weights} (gwhost)."
+    )
+    if n_list:
+        shares = ", ".join(
+            f"top {n}: {ranking.share_of_top(n):.1%}" for n in sorted({min(top_plot, n_list), n_list})
+        )
+        summary += f" Share of the ranking held by the {shares}."
+        if ranking.n_missing_mass:
+            summary += (
+                f" {ranking.n_missing_mass:,} of the {ranking.n_galaxies:,} have no stellar mass and are "
+                "ranked at the median mass."
+            )
+    blocks = [_section(summary)]
+    if not n_list:
+        blocks.append(_context("No catalogue galaxies fall in the region and distance range."))
+        return blocks
+
+    lines = _host_rows(table)
+    header, rows = lines[0], lines[1:]
+    chunk: list[str] = []
+    room = MAX_BLOCKS - len(blocks) - 2  # leave space for the note
+    for row in rows:
+        if len("\n".join([header, *chunk, row])) + 6 > MAX_SECTION_CHARS:
+            blocks.append(_section("```" + "\n".join([header, *chunk]) + "```"))
+            chunk = []
+            if len(blocks) >= room:
+                break
+        chunk.append(row)
+    else:
+        if chunk:
+            blocks.append(_section("```" + "\n".join([header, *chunk]) + "```"))
+    shown = sum(b["text"]["text"].count("\n") for b in blocks[1:])
+    note = (
+        f"The top {n_list} by host probability (3D localization x {weights})"
+        + (f", the first {shown} shown here" if shown < n_list else "")
+        + f"; every column is in the CSV. The plots show the top {min(top_plot, n_list)}. "
+        "P_host is the share of the ranking, conditional on the host being in the catalogue: a ranking, "
+        "not an absolute probability. Distances and masses are the catalogue's."
+    )
+    blocks.append(_context(note))
+    return blocks

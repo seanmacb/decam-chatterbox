@@ -555,6 +555,11 @@ def test_run_strategy_posts_onering_plans_in_the_thread(compact_strategy_config,
     assert payload["channel"] == "#c"
     assert "gi_2pass" in json.dumps(payload["blocks"])
     assert payload["files"] == [str(report.plans[0].gif_path)]
+    plan = report.plans[0]
+    assert 0 < plan.prob_integrated <= 1 and plan.area_deg2 > 0
+    assert "P(int)" in json.dumps(payload["blocks"]) and f"{plan.prob_integrated:.1%}" in json.dumps(
+        payload["blocks"]
+    )
 
 
 @pytest.fixture

@@ -48,6 +48,16 @@ def test_plot_airmass_writes_png(tmp_path):
     assert path.is_file() and path.stat().st_size > 0
 
 
+def test_plot_airmass_draws_the_moon(tmp_path):
+    from decam_chatterbox.astro.almanac import moon_track
+
+    track = airmass_track([60.0], [-40.0], START, days=1.0)
+    moon = moon_track(track.times, reference=(60.0, -40.0))
+    assert moon.separation_deg.shape == track.times.shape
+    path = plot_airmass(track, tmp_path / "m.png", "test", moon=moon)
+    assert path.is_file() and path.stat().st_size > 0
+
+
 def _toy_track(median, sun):
     """One pointing with the given airmass and Sun altitude, 5 min steps."""
     times = Time(START.mjd + np.arange(len(median)) * 5 / 1440.0, format="mjd")

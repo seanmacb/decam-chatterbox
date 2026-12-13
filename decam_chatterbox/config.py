@@ -213,6 +213,43 @@ class AirmassAnimationConfig:
 
 
 @dataclass
+class HostsConfig:
+    """Host-galaxy candidates for each alert, ranked with ``gwhost``.
+
+    ``gwhost`` (LSSTDESC/Cat_NERSC_LSDB) queries a galaxy catalogue inside
+    the localization through LSDB and ranks the galaxies by the posterior
+    probability per unit volume at each one (its 3D localization),
+    multiplied by `weights`. Catalogue queries take minutes, so the ranking
+    runs in the background and is posted in the alert's thread when done.
+    """
+
+    enabled: bool = True
+    #: A catalogue ``gwhost catalogs`` lists: ``regalade`` (stellar masses
+    #: for 88%), ``glade+``, ...
+    catalog: str = "regalade"
+    #: A HATS copy of the catalogue (local or https), much faster than the
+    #: default VizieR cone search; with `margin_cache` if it is separate.
+    catalog_path: str = ""
+    margin_cache: str = ""
+    #: VizieR mirror; empty uses gwhost's default (or $GWHOST_VIZIER_SERVER).
+    vizier_server: str = ""
+    #: Host-prior weights multiplied into the ranking, as ``gwhost rank
+    #: --weight`` takes them. ``mass`` is linear stellar mass.
+    weights: list[str] = field(default_factory=lambda: ["mass"])
+    #: Sky credible region searched.
+    credible_level: float = 0.9
+    #: Galaxies in the ranked chart and on the sky plot.
+    top_plot: int = 50
+    #: Of those, how many are named on the sky plot.
+    label_top: int = 10
+    #: Galaxies listed in the thread (and in the attached CSV).
+    top_list: int = 500
+    #: Skip localizations whose credible region is larger than this, deg^2:
+    #: the catalogue query grows with the area.
+    max_area_deg2: float = 2000.0
+
+
+@dataclass
 class EnrichConfig:
     """Optional GraceDB supplement: the binned chirp-mass estimate.
 
@@ -452,6 +489,7 @@ class Config:
     ingest: IngestConfig = field(default_factory=IngestConfig)
     dark_hours: DarkHoursConfig = field(default_factory=DarkHoursConfig)
     airmass_animation: AirmassAnimationConfig = field(default_factory=AirmassAnimationConfig)
+    hosts: HostsConfig = field(default_factory=HostsConfig)
     enrich: EnrichConfig = field(default_factory=EnrichConfig)
     priority: PriorityConfig = field(default_factory=PriorityConfig)
     heartbeat: HeartbeatConfig = field(default_factory=HeartbeatConfig)

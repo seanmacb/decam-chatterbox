@@ -120,3 +120,20 @@ def test_fast_altitude_matches_full_altaz_transform(nside):
     alt_true = coords.transform_to(frame).alt.deg
     alt_check = alt_fast[pix_idx, time_idx]
     assert np.max(np.abs(alt_true - alt_check)) < 0.3
+
+
+def test_moon_track_is_topocentric_and_lit_as_its_phase():
+    from astropy.coordinates import get_sun
+
+    from decam_chatterbox.astro.almanac import moon_track
+
+    # 2025-03-29 10:58 UTC was new Moon, 2025-04-13 00:22 UTC full Moon.
+    new = moon_track(Time(["2025-03-29T10:58"]), reference=(0.0, 0.0))
+    full = moon_track(Time(["2025-04-13T00:22"]))
+    assert new.illumination[0] < 0.02 and full.illumination[0] > 0.98
+    sun = get_sun(Time("2025-03-29T10:58"))
+    # Near the Sun at new Moon -- ICRS (barycentric) would put it opposite.
+    gap = abs((new.ra_deg[0] - sun.ra.deg + 180.0) % 360.0 - 180.0)
+    assert gap < 10.0
+    assert 0.0 <= new.separation_deg[0] <= 180.0
+    assert np.isnan(full.separation_deg[0])

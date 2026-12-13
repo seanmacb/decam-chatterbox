@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 MEDIAN_COLOR = "#257de0"
 SPREAD_COLOR = "#257de0"
 PLAN_COLOR = "#f47230"
+#: The Moon's separation, on its own (right) axis: a neutral dark grey, so it
+#: reads as context rather than a third series of the plan.
+MOON_COLOR = "#5b5b5b"
 #: Text and reference ink.
 INK = "#191919"
 MUTED = "#666666"
@@ -28,6 +31,37 @@ MUTED = "#666666"
 def _clt(when: Time) -> str:
     """``HH:MM`` in Chile local time."""
     return when.to_datetime(timezone=CTIO_TZ).strftime("%H:%M")
+
+
+def _draw_moon(ax, t, moon, dark) -> None:
+    """The Moon's separation on a twin axis, and its illumination nightly."""
+    sep = np.asarray(moon.separation_deg, dtype=float)
+    up = np.asarray(moon.alt_deg) > 0.0
+    twin = ax.twinx()
+    twin.plot(t, np.where(up, np.nan, sep), color=MOON_COLOR, linewidth=0.9, linestyle=":", alpha=0.7)
+    twin.plot(t, np.where(up, sep, np.nan), color=MOON_COLOR, linewidth=1.4)
+    twin.set_ylim(0.0, 180.0)
+    twin.set_yticks([0, 30, 60, 90, 120, 150, 180])
+    twin.set_ylabel("Moon separation (deg)", color=MOON_COLOR)
+    twin.tick_params(axis="y", colors=MOON_COLOR, labelsize=8)
+    for side in ("top", "left"):
+        twin.spines[side].set_visible(False)
+    twin.spines["right"].set_color(MOON_COLOR)
+    # Illumination once per night, at the middle of the dark time, just above
+    # the frame: inside it, it would meet the best-window labels.
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(dark, dtype=int), [0]])))
+    for begin, end in zip(edges[::2], edges[1::2]):
+        mid = (begin + end - 1) // 2
+        ax.text(
+            t[mid],
+            1.01,
+            f"Moon {moon.illumination[mid]:.0%} lit",
+            transform=ax.get_xaxis_transform(),
+            fontsize=7,
+            color=MOON_COLOR,
+            ha="center",
+            va="bottom",
+        )
 
 
 def plot_airmass(
@@ -40,6 +74,7 @@ def plot_airmass(
     max_airmass: float = 3.0,
     windows: list[dict] | None = None,
     window_sun_alt_deg: float = -18.0,
+    moon=None,
 ) -> Path:
     """Median and spread of the pointings' airmass over time, nights shaded.
 
@@ -68,6 +103,10 @@ def plot_airmass(
         airmass each night is marked instead.
     window_sun_alt_deg : `float`
         The Sun altitude the windows were chosen below, for the caption.
+    moon : `decam_chatterbox.astro.almanac.MoonTrack`, optional
+        The Moon on the track's time grid, with its separation from the most
+        probable position: drawn on a right-hand axis (solid while the Moon
+        is up), with its illumination labelled each night.
 
     Returns
     -------
@@ -180,6 +219,9 @@ def plot_airmass(
                 color=INK,
             )
 
+    if moon is not None:
+        _draw_moon(ax, t, moon, track.sun_alt_deg < sun_alt_limit_deg)
+
     ax.set_ylim(max_airmass, 1.0)
     ax.set_xlim(t[0], t[-1])
     ax.set_ylabel("Airmass")
@@ -190,7 +232,7 @@ def plot_airmass(
     ax.grid(axis="y", color=MUTED, alpha=0.2, linewidth=0.6)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.set_title(title, fontsize=9, loc="left")
+    ax.set_title(title, fontsize=9, loc="left", pad=16 if moon is not None else 6)
     ax.text(
         0.0,
         -0.22,
@@ -205,6 +247,12 @@ def plot_airmass(
         + (
             "\nOrange: the plan as scheduled, from its first exposure to its last."
             if plan_window is not None
+            else ""
+        )
+        + (
+            "\nGrey line, right axis: the Moon's separation from the most probable position, solid while "
+            "the Moon is up; its illumination is given each night."
+            if moon is not None
             else ""
         ),
         transform=ax.transAxes,

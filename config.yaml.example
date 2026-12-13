@@ -122,6 +122,25 @@ airmass_animation:
   # progress. Keep it below systemd's TimeoutStopSec.
   shutdown_wait_s: 30.0
 
+hosts:
+  # Host-galaxy candidates, ranked with gwhost (LSSTDESC/Cat_NERSC_LSDB) and
+  # posted in each alert's thread. Needs gwhost, lsdb and pyarrow installed.
+  enabled: true
+  catalog: regalade
+  # A HATS copy of the catalogue, instead of the VizieR cone search.
+  catalog_path: ""
+  margin_cache: ""
+  vizier_server: ""
+  weights: [mass]
+  credible_level: 0.9
+  # Galaxies in the bar chart and on the sky plot, and how many are named there.
+  top_plot: 50
+  label_top: 10
+  # Galaxies listed in the thread and in the CSV.
+  top_list: 500
+  # Skip regions larger than this, deg^2.
+  max_area_deg2: 2000.0
+
 enrich:
   # GraceDB carries one thing the notice schema has no field for: the binned
   # chirp-mass estimate. Best-effort and time-bounded; failure just omits

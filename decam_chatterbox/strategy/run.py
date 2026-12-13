@@ -99,8 +99,24 @@ def strategy_dir(trigger: Trigger, config: Config) -> Path:
 
 def _skymap_path(trigger: Trigger, config: Config) -> Path:
     """The notice's skymap, as `decam_chatterbox.ingest.decode` saved it."""
-    name = f"{trigger.superevent_id}_{trigger.alert_type.lower()}.fits"
+    from ..ingest.decode import skymap_file_name
+
+    name = skymap_file_name(trigger.superevent_id, trigger.alert_type)
     return Path(config.paths.work_dir).expanduser() / "skymaps" / name
+
+
+def _moon_for(trigger: Trigger, times):
+    """The Moon on `times`, its separation measured from the most probable
+    position; None if it cannot be computed (never fails a plot)."""
+    from ..astro.almanac import moon_track
+
+    geometry = trigger.geometry
+    reference = None if geometry is None else (geometry.peak_ra_deg, geometry.peak_dec_deg)
+    try:
+        return moon_track(times, reference)
+    except Exception as exc:
+        logger.warning("No Moon on the airmass plot: %s", exc)
+        return None
 
 
 def _post(poster, report, blocks, text, files, label, thread):
@@ -400,6 +416,7 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
                 nights = [(track.times[i], None, value) for i, value in best_times(track, sun_limit)]
             rows.append({"name": name, "total_s": total_s, "nights": nights})
             safe = name.replace(" ", "_")
+            moon = _moon_for(trigger, track.times)
             plots.append(
                 plot_airmass(
                     track,
@@ -414,6 +431,7 @@ def _airmass_timing(trigger, config, poster, thread, report, label) -> None:
                     plan_window=window,
                     windows=windows,
                     window_sun_alt_deg=window_sun,
+                    moon=moon,
                 )
             )
         except Exception as exc:
