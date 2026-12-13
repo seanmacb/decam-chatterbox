@@ -291,11 +291,14 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
 - OneRing orders the *pointings*; `onering.order` sets the order of the
   exposures in each band:
   - `band` (default) goes band by band, in the priority order of the band
-    set (`griz`: g first). Pass 1 is taken at every pointing in OneRing's
-    order in the first band, then in each further band, snaking back and
-    forth over the pointings to keep slews short. Then pass 2 is taken the
-    same way. So a complete pass in one band comes first, then colours,
-    then second passes.
+    set (`griz`: g first). Pass 1 is taken at every pointing in the first
+    band, then in each further band. It follows the route through the
+    pointings with the least slew, going back and forth along it, and starts
+    from the end nearer OneRing's first pick. Then pass 2 follows the same
+    route at the dithered positions. So a complete pass in one band comes
+    first, then colours, then second passes. The route is exact up to ten
+    pointings and a close approximation (nearest neighbour, then 2-opt)
+    above that.
 
     The plan is re-timed from OneRing's first visit, allowing readout,
     filter changes and slews. Each second pass waits until at least three

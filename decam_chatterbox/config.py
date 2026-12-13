@@ -338,6 +338,11 @@ class StrategyConfig:
     #: The best window each night to take a whole plan must have the Sun
     #: below this throughout (astronomical twilight by default).
     window_sun_alt_deg: float = -18.0
+    #: Move each plan to start at its best window on its night, rather than
+    #: when OneRing started it (as early as the pointings were usable). The
+    #: order and spacing of its exposures are kept; the GIFs, the plans post
+    #: and the airmass plots show the moved times.
+    shift_to_best_window: bool = True
 
 
 @dataclass

@@ -152,3 +152,17 @@ def test_load_record_file_unsupported_suffix(tmp_path):
     path.write_text("<x/>")
     with pytest.raises(ValueError):
         load_record_file(path)
+
+
+def test_reference_time_is_when_the_notice_was_issued():
+    from astropy.time import Time
+
+    from decam_chatterbox.models import Trigger
+
+    trigger = Trigger.__new__(Trigger)
+    trigger.time_created = "2025-03-28T07:59:45Z"
+    trigger.event_time = Time("2025-03-28T05:40:27", scale="utc")
+    trigger.received_at = Time("2026-12-13T00:00:00", scale="utc")
+    assert trigger.reference_time.isot.startswith("2025-03-28T07:59:45")
+    trigger.time_created = "not a time"
+    assert trigger.reference_time.isot.startswith("2025-03-28T05:40:27")

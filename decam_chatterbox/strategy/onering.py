@@ -15,9 +15,11 @@ OneRing plans in a single band, or one band per pass, so it orders the
 one of two orders (`OneRingConfig.order`):
 
 ``band`` (default)
-    Pass 1 at every pointing in the first band, in OneRing's order; then
-    pass 1 in each further band, snaking back and forth over the pointings
-    to keep slews short; then pass 2 the same way. The plan is re-timed
+    Pass 1 at every pointing in the first band, along the route with the
+    least slew (`shortest_route`), starting from the end nearer OneRing's
+    first pick; then pass 1 in each further band, back and forth along the
+    same route; then pass 2 along it again, at the dithered positions. The
+    plan is re-timed
     (exposure, readout, filter changes, slews; each second pass at least
     three minutes after the first in its band) and cut at sunrise. A night
     cut short so loses second passes first, then colours, and keeps one
@@ -101,6 +103,9 @@ class OneRingResult:
     order: str = "visit"
     #: Exposures left out because they would end after sunrise.
     n_dropped: int = 0
+    #: How far the schedule was moved from OneRing's timing, seconds
+    #: (`shift_schedule`).
+    shift_s: float = 0.0
     #: Localization probability OneRing reports the plan covers.
     local_prob: float | None = None
     #: Probability inside the supplied pointings, as OneRing measures it.
@@ -139,6 +144,28 @@ class OneRingResult:
         return self.duration.get("total_s")
 
     @property
+    def span_s(self) -> float | None:
+        """Seconds from the first exposure's start to the last one's end:
+        T_tot plus the readouts and any waits before second passes."""
+        timed = [e for e in self.schedule if e.get("mjd") is not None]
+        if not timed:
+            return None
+        return (max(e["end_mjd"] for e in timed) - min(e["mjd"] for e in timed)) * 86400.0
+
+    def shift_schedule(self, start: Time) -> float:
+        """Move the whole schedule so it starts at `start`; returns the shift,
+        seconds. The order and spacing of the exposures are kept."""
+        timed = [e for e in self.schedule if e.get("mjd") is not None]
+        if not timed:
+            return 0.0
+        delta = float(start.utc.mjd) - min(e["mjd"] for e in timed)
+        for e in timed:
+            e["mjd"] += delta
+            e["end_mjd"] += delta
+        self.shift_s += delta * 86400.0
+        return delta * 86400.0
+
+    @property
     def window(self) -> tuple[Time, Time] | None:
         """Start of the first exposure and end of the last.
 
@@ -165,6 +192,7 @@ class OneRingResult:
             "n_exposures": len(self.exposures),
             "order": self.order,
             "n_dropped_after_sunrise": self.n_dropped,
+            "shifted_s": self.shift_s,
             "open_shutter_hours": self.hours,
             "duration": self.duration,
             "local_prob": self.local_prob,
@@ -214,6 +242,141 @@ def _pass_position(visit: dict, config: OneRingConfig) -> tuple[float, float]:
     if visit.get("pass") == 2 and not np.allclose(dither, ONERING_DITHER):
         ra, dec = float(visit["hex_ra"]) + dither[0], float(visit["hex_dec"]) + dither[1]
     return ra, dec
+
+
+#: Up to this many pointings, `shortest_route` is exact.
+EXACT_ROUTE_MAX = 10
+
+
+def shortest_route(ra_deg, dec_deg, first: int = 0) -> list[int]:
+    """An order to visit positions in with the least total slew.
+
+    The route is open (it need not return to where it began), and is exact
+    for up to `EXACT_ROUTE_MAX` positions (Held-Karp). Above that it is a
+    nearest-neighbour route improved by 2-opt until no reversal of a stretch
+    shortens it.
+
+    Parameters
+    ----------
+    ra_deg, dec_deg : array-like
+        Positions, degrees.
+    first : `int`
+        The position the route should start nearest to: of the route's two
+        ends, the one nearer it, counted in steps along the route, comes
+        first. OneRing's top pick goes here.
+
+    Returns
+    -------
+    order : `list` [`int`]
+        Indices into the positions.
+    """
+    ra = np.radians(np.asarray(ra_deg, dtype=float))
+    dec = np.radians(np.asarray(dec_deg, dtype=float))
+    n = ra.size
+    if n <= 2:
+        order = list(range(n))
+    else:
+        hav = (
+            np.sin((dec[:, None] - dec[None, :]) / 2) ** 2
+            + np.cos(dec[:, None]) * np.cos(dec[None, :]) * np.sin((ra[:, None] - ra[None, :]) / 2) ** 2
+        )
+        dist = 2 * np.arcsin(np.sqrt(np.clip(hav, 0.0, 1.0)))
+        order = _exact_route(dist) if n <= EXACT_ROUTE_MAX else _two_opt(dist, _nearest_route(dist, first))
+    if order and order.index(first) > (len(order) - 1) / 2:
+        order = order[::-1]
+    return order
+
+
+def _exact_route(dist: np.ndarray) -> list[int]:
+    """Shortest open path through every point (Held-Karp, any two ends)."""
+    n = len(dist)
+    full = (1 << n) - 1
+    cost = np.full((1 << n, n), np.inf)
+    back = np.full((1 << n, n), -1, dtype=int)
+    for j in range(n):
+        cost[1 << j, j] = 0.0
+    for mask in range(1, full + 1):
+        for j in range(n):
+            c = cost[mask, j]
+            if not np.isfinite(c):
+                continue
+            for k in range(n):
+                if mask & (1 << k):
+                    continue
+                m2 = mask | (1 << k)
+                if c + dist[j, k] < cost[m2, k]:
+                    cost[m2, k] = c + dist[j, k]
+                    back[m2, k] = j
+    j = int(np.argmin(cost[full]))
+    mask, order = full, []
+    while j >= 0:
+        order.append(j)
+        mask, j = mask ^ (1 << j), int(back[mask, j])
+    return order[::-1]
+
+
+def _nearest_route(dist: np.ndarray, first: int) -> list[int]:
+    """Nearest-neighbour route from `first`."""
+    order, left = [first], set(range(len(dist))) - {first}
+    while left:
+        here = order[-1]
+        order.append(min(left, key=lambda k: dist[here, k]))
+        left.remove(order[-1])
+    return order
+
+
+def _two_opt(dist: np.ndarray, order: list[int]) -> list[int]:
+    """Reverse stretches of an open route while that shortens it."""
+    order = list(order)
+    n = len(order)
+
+    def d(a, b):
+        # No neighbour (past either end of the open route) costs nothing.
+        return 0.0 if a is None or b is None else dist[a, b]
+
+    improved = True
+    while improved:
+        improved = False
+        for i in range(n - 1):
+            for j in range(i + 1, n):
+                before = order[i - 1] if i > 0 else None
+                after = order[j + 1] if j + 1 < n else None
+                change = d(before, order[j]) + d(order[i], after) - d(before, order[i]) - d(order[j], after)
+                if change < -1e-12:
+                    order[i : j + 1] = order[i : j + 1][::-1]
+                    improved = True
+    return order
+
+
+def _hex_key(visit: dict) -> tuple[float, float]:
+    """A pointing, rounded so its passes match despite float noise."""
+    return round(float(visit["hex_ra"]) % 360.0, 4), round(float(visit["hex_dec"]), 4)
+
+
+def _routes(visits: list[dict], config: OneRingConfig) -> list[list[dict]]:
+    """Per pass, the visits in the order to take them.
+
+    The first pass follows `shortest_route` over its pointings, starting
+    from the end nearer OneRing's first pick. Every later pass follows the
+    first pass's route (at its own, dithered positions), so the passes
+    match and the slews stay short. A pointing missing from the first pass
+    joins at the end. Each later pass starts from whichever end of its route
+    is nearer where the pass before it ended.
+    """
+    passes = sorted({int(v.get("pass", 1)) for v in visits})
+    routes = []
+    rank: dict = {}
+    for p in passes:
+        these = [v for v in visits if int(v.get("pass", 1)) == p]
+        if not rank:
+            positions = [_pass_position(v, config) for v in these]
+            order = shortest_route([x[0] for x in positions], [x[1] for x in positions])
+            route = [these[i] for i in order]
+            rank = {_hex_key(v): i for i, v in enumerate(route)}
+        else:
+            route = sorted(these, key=lambda v: rank.get(_hex_key(v), len(rank)))
+        routes.append(route)
+    return routes
 
 
 def _entry(visit: dict, band: str, config: OneRingConfig, mjd) -> dict:
@@ -291,8 +454,7 @@ def plan_schedule(
     # order == "band": the sequence first, then the clock.
     sequence = []
     last = None
-    for p in sorted({int(v.get("pass", 1)) for v in visits}):
-        route = [v for v in visits if int(v.get("pass", 1)) == p]
+    for route in _routes(visits, config):
         if last is not None:
             # Start from whichever end is nearer where the last pass ended.
             ends = [_pass_position(route[0], config), _pass_position(route[-1], config)]
@@ -320,7 +482,7 @@ def plan_schedule(
                 config.slew_s / config.slew_deg
             )
             t = previous["end_mjd"] + gap / day
-        key = (round(entry["hex_ra"], 6), round(entry["hex_dec"], 6), band)
+        key = (*_hex_key(entry), band)
         if entry["pass"] == 2 and key in first_pass_end:
             t = max(t, first_pass_end[key] + SECOND_PASS_GAP_S / day)
         entry["mjd"], entry["end_mjd"] = t, t + config.exptime_s / day

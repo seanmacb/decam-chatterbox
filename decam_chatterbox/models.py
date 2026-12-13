@@ -263,15 +263,34 @@ class Trigger:
         had to infer a proxy latency because its record never carried the
         alert's own creation time.
         """
-        if self.event_time is None:
-            return None
-        try:
-            from astropy.time import Time
-
-            created = Time(str(self.time_created).replace("Z", ""), format="isot", scale="utc")
-        except Exception:
+        created = self.created_at
+        if self.event_time is None or created is None:
             return None
         return created.unix - self.event_time.unix
+
+    @property
+    def created_at(self) -> Time | None:
+        """When the notice was issued (`time_created`); None if unparsable."""
+        try:
+            return Time(str(self.time_created).replace("Z", ""), format="isot", scale="utc")
+        except Exception:
+            return None
+
+    @property
+    def reference_time(self) -> Time:
+        """The time the notice's night and plans are worked out from.
+
+        That is when the notice was issued, or failing that the event, or
+        when it was received. The alert post's night (its airmass GIF and dark
+        hours) and the strategy (OneRing's plans, the airmass plots) both use
+        it, so they always show the same night. For a live notice it is a
+        minute or two ago; a replayed one is shown as on the night it came
+        out, not tonight.
+        """
+        for when in (self.created_at, self.event_time, self.received_at):
+            if when is not None:
+                return when
+        return Time.now()
 
     @property
     def age_s(self) -> float | None:

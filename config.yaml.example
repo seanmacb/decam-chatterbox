@@ -217,6 +217,9 @@ strategy:
   # The best window each night to take a whole plan (lowest mean airmass over
   # its total time, T_tot) must have the Sun below this throughout.
   window_sun_alt_deg: -18.0
+  # Move each plan to start at its best window on its night (keeping the
+  # order and spacing of its exposures), rather than when OneRing started it.
+  shift_to_best_window: true
 
 onering:
   # Order the strategy's pointings with Main-Injector's OneRing, once per

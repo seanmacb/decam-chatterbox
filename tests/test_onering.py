@@ -25,6 +25,7 @@ from decam_chatterbox.strategy.onering import (
     plan_duration,
     plan_schedule,
     run_onering_plans,
+    shortest_route,
     visit_seconds,
 )
 
@@ -335,6 +336,68 @@ def test_n_pointings_ignores_float_noise_between_passes():
     result = OneRingResult(configuration=PlanConfiguration("g", 2))
     result.visits = [visit(143.417, 7.88), visit(143.41700000000003, 7.879999999999999, 2)]
     assert result.n_pointings == 1
+
+
+def _route_length(ra, dec, order):
+    from decam_chatterbox.strategy.onering import _separation_deg
+
+    return sum(_separation_deg(ra[a], dec[a], ra[b], dec[b]) for a, b in zip(order, order[1:]))
+
+
+def test_shortest_route_is_exact_for_few_pointings():
+    import itertools
+
+    rng = np.random.default_rng(1)
+    ra, dec = rng.uniform(0, 8, 7), rng.uniform(-44, -36, 7)
+    order = shortest_route(ra, dec)
+    best = min(_route_length(ra, dec, list(o)) for o in itertools.permutations(range(7)))
+    assert sorted(order) == list(range(7))
+    assert _route_length(ra, dec, order) == pytest.approx(best)
+
+
+def test_shortest_route_starts_at_the_end_nearer_the_first_pick():
+    ra, dec = [10.0, 12.0, 14.0, 16.0], [0.0] * 4
+    assert shortest_route(ra, dec, first=0) == [0, 1, 2, 3]
+    assert shortest_route(ra, dec, first=3) == [3, 2, 1, 0]
+
+
+def test_shortest_route_untangles_a_long_route():
+    # Thirty pointings on a line, shuffled: the best route walks the line.
+    rng = np.random.default_rng(2)
+    ra = rng.permutation(np.arange(30) * 2.0)
+    dec = np.zeros(30)
+    order = shortest_route(ra, dec, first=int(np.argmin(ra)))
+    assert _route_length(ra, dec, order) == pytest.approx(58.0, rel=1e-6)
+
+
+def test_second_pass_follows_the_first_pass_route():
+    cfg = OneRingConfig()
+    pts = [(10.0, 0.0), (12.0, 0.0), (14.0, 0.0), (16.0, 0.0)]
+    visits = [visit(*h) for h in pts]
+    # OneRing takes second passes in its own order (here, scrambled).
+    visits += [visit(pts[i][0] + 0.06, pts[i][1] + 0.29, 2, 61000.2, *pts[i]) for i in (0, 2, 1, 3)]
+    schedule, _ = plan_schedule(visits, "g", cfg)
+    first = [e["hex_ra"] for e in schedule if e["pass"] == 1]
+    second = [e["hex_ra"] for e in schedule if e["pass"] == 2]
+    assert first == [10.0, 12.0, 14.0, 16.0]
+    # Same route, from the end where pass 1 finished.
+    assert second == first[::-1]
+
+
+def test_shift_schedule_keeps_order_and_spacing():
+    from decam_chatterbox.strategy.onering import OneRingResult, PlanConfiguration
+
+    cfg = OneRingConfig()
+    result = OneRingResult(configuration=PlanConfiguration("gr", 1))
+    result.visits = [visit(10.0, 0.0), visit(12.0, 0.0)]
+    result.schedule, _ = plan_schedule(result.visits, "gr", cfg)
+    before = [e["mjd"] for e in result.schedule]
+    span = result.span_s
+    moved = result.shift_schedule(Time(61000.2, format="mjd"))
+    assert moved == pytest.approx(0.1 * 86400)
+    assert [e["mjd"] for e in result.schedule] == pytest.approx([t + 0.1 for t in before])
+    assert result.span_s == pytest.approx(span)
+    assert result.window[0].mjd == pytest.approx(61000.2)
 
 
 def test_unknown_order_is_refused():
