@@ -309,6 +309,7 @@ def main(request_path: str) -> int:
             api_calls_suppressed=len(posted),
             hexes_added=int(night.get("added_hexes", 0)),
             second_passes_added=second_added,
+            sunrise_mjd=night.get("sunrise"),
         )
     except Exception as exc:  # reported to decam-chatterbox, which posts it
         import traceback

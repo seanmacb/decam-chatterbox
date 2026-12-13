@@ -281,17 +281,32 @@ in `onering.bands` (default `griz, gri, gi, gr, ri, iz, riz`) times
   send), with `strategies.json` summarizing all of them.
 - The thread gets a table of the plans (fields, exposures, open-shutter
   hours, the localization probability OneRing says each covers, and the time
-  window) and an animated GIF per plan: DECam's CCD layout appearing visit by
-  visit over the localization, coloured by pass.
+  window) and an animated GIF per plan: DECam's CCD layout appearing exposure
+  by exposure over the localization, one panel per band, coloured by pass.
 - OneRing needs Main-Injector's own environment, so it runs as a separate
   process: set `onering.main_injector_dir` to a Main-Injector checkout and
   `onering.python` to that environment's interpreter. Its post to the DESGW
   website API is suppressed (a bot re-planning one event fourteen times must
   not do that).
-- A multi-band plan is given to OneRing as one visit per pointing as long as
-  all its bands together, so its timing counts every exposure; the visit is
-  then expanded into one exposure per band, alternating the band order
-  between consecutive pointings to save filter changes.
+- OneRing orders the *pointings*; `onering.order` sets the order of the
+  exposures in each band:
+  - `band` (default) goes band by band, in the priority order of the band
+    set (`griz`: g first). Pass 1 is taken at every pointing in OneRing's
+    order in the first band, then in each further band, snaking back and
+    forth over the pointings to keep slews short. Then pass 2 is taken the
+    same way. So a complete pass in one band comes first, then colours,
+    then second passes.
+
+    The plan is re-timed from OneRing's first visit, allowing readout,
+    filter changes and slews. Each second pass waits until at least three
+    minutes after the first pass of that pointing in that band. Exposures
+    that would end after sunrise are left out, and those are always the
+    least important ones. The reply says when that happens.
+  - `visit` takes every band at one pointing before the next, for
+    near-simultaneous colours. OneRing is given one visit per pointing as
+    long as all its bands together, so its timing counts every exposure. The
+    band order alternates between consecutive pointings (`griz`, `zirg`) to
+    save filter changes.
 - OneRing finds no pointings at all if its outer probability level is more
   than the pointings hold, so that level is capped at what they cover (by
   OneRing's own measure), and the reply says so.

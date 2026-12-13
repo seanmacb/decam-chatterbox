@@ -23,6 +23,7 @@ from decam_chatterbox.strategy.onering import (
     expand_exposures,
     plan_configurations,
     plan_duration,
+    plan_schedule,
     run_onering_plans,
     visit_seconds,
 )
@@ -228,15 +229,29 @@ def test_visit_seconds_counts_overheads_between_bands_only():
     assert visit_seconds(4, cfg) == pytest.approx(4 * 90 + 3 * 30.6)
 
 
+def visit_order_config() -> OneRingConfig:
+    cfg = OneRingConfig()
+    cfg.order = "visit"
+    return cfg
+
+
+def visit(ra, dec, pass_=1, mjd=61000.1, hex_ra=None, hex_dec=None):
+    return {
+        "ra": ra,
+        "dec": dec,
+        "hex_ra": ra if hex_ra is None else hex_ra,
+        "hex_dec": dec if hex_dec is None else hex_dec,
+        "pass": pass_,
+        "mjd": mjd,
+    }
+
+
 def test_plan_duration_adds_filter_changes_and_slews():
-    cfg = OneRingConfig()  # 10 s per filter change, 17 s per 2 deg
-    visits = [
-        {"ra": 60.0, "dec": 0.0, "hex_ra": 60.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.0},
-        {"ra": 62.0, "dec": 0.0, "hex_ra": 62.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.1},
-        {"ra": 359.0, "dec": 0.0, "hex_ra": 359.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.2},
-        {"ra": 1.0, "dec": 0.0, "hex_ra": 1.0, "hex_dec": 0.0, "pass": 1, "mjd": 1.3},
-    ]
-    exposures = expand_exposures(visits, "gr", cfg, "S1")  # g r | r g | g r | r g
+    cfg = visit_order_config()  # 10 s per filter change, 17 s per 2 deg
+    visits = [visit(60.0, 0.0, mjd=1.0), visit(62.0, 0.0, mjd=1.1), visit(359.0, 0.0, mjd=1.2)]
+    visits.append(visit(1.0, 0.0, mjd=1.3))
+    schedule, _ = plan_schedule(visits, "gr", cfg)
+    exposures = expand_exposures(schedule, "gr", cfg, "S1")  # g r | r g | g r | r g
     d = plan_duration(exposures, cfg)
     assert d["exposure_s"] == 8 * 90
     # Band changes within each visit only: the order alternates, so the
@@ -250,23 +265,91 @@ def test_plan_duration_adds_filter_changes_and_slews():
     assert plan_duration([], cfg)["total_s"] == 0.0
 
 
-def test_expand_exposures_alternates_band_order_and_wraps_ra():
-    visits = [
-        {"ra": -170.0, "dec": -40.0, "hex_ra": -170.0, "hex_dec": -40.0, "pass": 1, "mjd": 1.0},
-        {"ra": 60.0, "dec": -41.0, "hex_ra": 60.0, "hex_dec": -41.0, "pass": 1, "mjd": 1.1},
-    ]
-    exposures = expand_exposures(visits, "griz", OneRingConfig(), "S260814a")
-    assert [e["filter"] for e in exposures] == list("griz") + list("zirg")
+def test_visit_order_alternates_bands_and_keeps_onering_times():
+    cfg = visit_order_config()
+    visits = [visit(-170.0, -40.0, mjd=61000.1), visit(60.0, -41.0, mjd=61000.2)]
+    schedule, dropped = plan_schedule(visits, "griz", cfg)
+    assert dropped == 0
+    assert [e["band"] for e in schedule] == list("griz") + list("zirg")
+    step = (90 + 20.6 + 10) / 86400.0
+    assert [e["mjd"] for e in schedule[:4]] == pytest.approx([61000.1 + k * step for k in range(4)])
+    assert schedule[4]["mjd"] == pytest.approx(61000.2)
+    exposures = expand_exposures(schedule, "griz", cfg, "S260814a")
     assert exposures[0]["RA"] == pytest.approx(190.0)
     assert all(e["expTime"] == 90 for e in exposures)
     assert {"expType", "object", "filter", "RA", "dec", "propid", "comment"} <= set(exposures[0])
+    assert "pointing 2, filter z, pass 1" in exposures[4]["comment"]
+
+
+def test_band_order_completes_a_band_then_colours_then_second_passes():
+    cfg = OneRingConfig()
+    assert cfg.order == "band"
+    a, b, c = (10.0, 0.0), (12.0, 0.0), (14.0, 0.0)  # 2 deg apart
+    visits = [visit(*a), visit(*b), visit(*c)]
+    visits += [visit(h[0] + 0.06389, h[1] + 0.287436, 2, 61000.2, *h) for h in (a, b, c)]
+    schedule, dropped = plan_schedule(visits, "gri", cfg)
+    assert dropped == 0 and len(schedule) == 18
+    got = [(e["pass"], e["band"], e["hex_ra"]) for e in schedule]
+    # Pass 1: every pointing in g, then r (snaking back), then i.
+    assert got[:9] == [(1, "g", 10.0), (1, "g", 12.0), (1, "g", 14.0)] + [
+        (1, "r", 14.0),
+        (1, "r", 12.0),
+        (1, "r", 10.0),
+    ] + [(1, "i", 10.0), (1, "i", 12.0), (1, "i", 14.0)]
+    # Pass 2 starts at the end nearer where pass 1 finished, in g again.
+    assert got[9:12] == [(2, "g", 14.0), (2, "g", 12.0), (2, "g", 10.0)]
+    assert [b for _, b, _ in got[9:]] == list("ggg" "rrr" "iii")
+    # Second passes sit at OneRing's dither.
+    assert schedule[9]["ra"] == pytest.approx(14.06389)
+    # Times only move forward, and the plan starts at OneRing's first visit.
+    starts = [e["mjd"] for e in schedule]
+    assert starts[0] == pytest.approx(61000.1)
+    assert all(t1 > t0 for t0, t1 in zip(starts, starts[1:]))
+    # Next pointing in the same band: exposure, readout and a 2 deg slew.
+    assert (starts[1] - starts[0]) * 86400 == pytest.approx(90 + 20.6 + 17.0, abs=0.05)
+    # Same pointing, new band: exposure, readout and a filter change.
+    assert (starts[3] - starts[2]) * 86400 == pytest.approx(90 + 20.6 + 10.0, abs=0.05)
+
+
+def test_band_order_holds_second_passes_three_minutes():
+    cfg = OneRingConfig()
+    visits = [visit(10.0, -40.0), visit(10.06389, -39.712564, 2, 61000.2, 10.0, -40.0)]
+    schedule, _ = plan_schedule(visits, "g", cfg)
+    assert (schedule[1]["mjd"] - schedule[0]["end_mjd"]) * 86400 == pytest.approx(180.0, abs=0.05)
+
+
+def test_band_order_drops_the_least_important_exposures_at_sunrise():
+    cfg = OneRingConfig()
+    pts = [(10.0, -40.0), (12.0, -40.0)]
+    visits = [visit(*h) for h in pts] + [visit(h[0], h[1] + 0.3, 2, 61000.2, *h) for h in pts]
+    full, _ = plan_schedule(visits, "gr", cfg)
+    # Sunrise just after pass 1 ends: both bands kept, every second pass lost.
+    schedule, dropped = plan_schedule(visits, "gr", cfg, sunrise_mjd=full[3]["end_mjd"] + 1e-6)
+    assert dropped == 4
+    assert [(e["pass"], e["band"]) for e in schedule] == [(1, "g"), (1, "g"), (1, "r"), (1, "r")]
+
+
+def test_n_pointings_ignores_float_noise_between_passes():
+    from decam_chatterbox.strategy.onering import OneRingResult, PlanConfiguration
+
+    result = OneRingResult(configuration=PlanConfiguration("g", 2))
+    result.visits = [visit(143.417, 7.88), visit(143.41700000000003, 7.879999999999999, 2)]
+    assert result.n_pointings == 1
+
+
+def test_unknown_order_is_refused():
+    cfg = OneRingConfig()
+    cfg.order = "random"
+    with pytest.raises(ValueError, match="onering.order"):
+        plan_schedule([visit(10.0, -40.0)], "g", cfg)
 
 
 def test_expand_exposures_applies_a_custom_dither_to_second_passes():
     cfg = OneRingConfig()
     cfg.dither_deg = [0.5, -0.5]
-    visits = [{"ra": 10.06389, "dec": -39.712564, "hex_ra": 10.0, "hex_dec": -40.0, "pass": 2, "mjd": 1.0}]
-    (exposure,) = expand_exposures(visits, "i", cfg, "S260814a")
+    visits = [visit(10.06389, -39.712564, 2, 1.0, 10.0, -40.0)]
+    schedule, _ = plan_schedule(visits, "i", cfg)
+    (exposure,) = expand_exposures(schedule, "i", cfg, "S260814a")
     assert exposure["RA"] == pytest.approx(10.5)
     assert exposure["dec"] == pytest.approx(-40.5)
 
@@ -304,6 +387,13 @@ def test_run_onering_plans_with_fake_main_injector(trigger, onering_config, hexf
         )
         assert passes == [1, 2]
     assert len(two.exposures) == 12  # 6 visits x 2 bands
+    # The default order: pass 1 in g at every pointing, then in i, then
+    # pass 2 the same way; all before the fake's sunrise.
+    assert two.order == "band" and two.n_dropped == 0
+    assert [(e["pass"], e["band"]) for e in two.schedule] == [(1, "g")] * 3 + [(1, "i")] * 3 + [
+        (2, "g")
+    ] * 3 + [(2, "i")] * 3
+    assert raw["sunrise_mjd"] == pytest.approx(61000.4)
     assert all(v["mjd"] is not None for v in two.visits)
     assert two.local_prob == pytest.approx(0.42)
 
@@ -312,7 +402,8 @@ def test_run_onering_plans_with_fake_main_injector(trigger, onering_config, hexf
     assert called["outer"] == pytest.approx(0.6 * 0.999)
     assert called["inner"] == pytest.approx(0.5)
     assert called["flt"] == "gg"
-    assert called["exp"][0] == pytest.approx(visit_seconds(2, onering_config))
+    # Band by band, OneRing plans one band's exposure per visit.
+    assert called["exp"][0] == pytest.approx(visit_seconds(1, onering_config))
 
     # The DESGW API post was intercepted, not made.
     assert raw["api_calls_suppressed"] == 1
