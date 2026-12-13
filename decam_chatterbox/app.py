@@ -482,6 +482,7 @@ def _start_animation(
                 peak=peak,
                 fps=settings.fps,
                 dpi=settings.dpi,
+                moon_avoid_deg=settings.moon_avoid_deg,
             )
             report.animation = path
         except Exception as exc:
